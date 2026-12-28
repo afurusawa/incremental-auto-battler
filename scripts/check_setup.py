@@ -25,8 +25,8 @@ def validate(root: Path = ROOT) -> list[str]:
         return failures
 
     try:
-        config = json.loads((root / "tools/toolchain.json").read_text())
-        lock = json.loads((root / "skills-lock.json").read_text())
+        config = json.loads((root / "tools/toolchain.json").read_text(encoding="utf-8"))
+        lock = json.loads((root / "skills-lock.json").read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
         return [f"Cannot read setup configuration: {error}"]
     if lock.get("version") != 2:
@@ -62,7 +62,7 @@ def validate(root: Path = ROOT) -> list[str]:
         if not source.is_file():
             failures.append(f"Missing {source.relative_to(root)}")
             continue
-        text = source.read_text()
+        text = source.read_text(encoding="utf-8")
         frontmatter = text.split("---", 2)
         if len(frontmatter) != 3 or frontmatter[0].strip():
             failures.append(f"Missing frontmatter for {name}")
@@ -109,7 +109,7 @@ def main() -> int:
         for failure in failures:
             print(f"FAIL: {failure}", file=sys.stderr)
         return 1
-    lock = json.loads((ROOT / "skills-lock.json").read_text())
+    lock = json.loads((ROOT / "skills-lock.json").read_text(encoding="utf-8"))
     print(f"PASS: workflow configuration, {len(lock['skills'])} pinned skills, "
           f"and {len(PROJECT_SKILLS)} project-owned skill with agent links")
     print("Scope: repository setup only; this check does not run gameplay or measure performance")
