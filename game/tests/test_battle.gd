@@ -1,5 +1,7 @@
 extends SceneTree
 
+const BattleRules = preload("res://battle/battle.gd")
+
 var passed: int = 0
 var failed: int = 0
 
@@ -25,7 +27,7 @@ func check(condition: bool, label: String) -> void:
 		push_error("FAIL " + label)
 
 func test_keyboard_movement() -> bool:
-	var battle = load("res://battle/battle.gd").new()
+	var battle: BattleRules = BattleRules.new()
 	check(battle.hero_position == Vector2(0, 4), "hero begins at the comparison start")
 	battle.restart(battle.Mode.WASD)
 	battle.steer(Vector2.RIGHT)
@@ -37,7 +39,7 @@ func test_keyboard_movement() -> bool:
 	return true
 
 func test_clicked_destination() -> bool:
-	var battle = load("res://battle/battle.gd").new()
+	var battle: BattleRules = BattleRules.new()
 	battle.restart(battle.Mode.RIGHT_CLICK)
 	battle.move_to(Vector2(3, 0))
 	battle.advance(0.5)
@@ -49,7 +51,7 @@ func test_clicked_destination() -> bool:
 	return true
 
 func test_restart_clears_orders() -> bool:
-	var battle = load("res://battle/battle.gd").new()
+	var battle: BattleRules = BattleRules.new()
 	battle.restart(battle.Mode.RIGHT_CLICK)
 	battle.move_to(Vector2(10, -4))
 	battle.advance(0.2)
@@ -68,7 +70,7 @@ func test_restart_clears_orders() -> bool:
 	return true
 
 func test_modes_and_visible_ground() -> bool:
-	var battle = load("res://battle/battle.gd").new()
+	var battle: BattleRules = BattleRules.new()
 	battle.move_to(Vector2(6, 4))
 	battle.advance(1.0)
 	check(battle.hero_position == Vector2(0, 4), "WASD ignores clicked movement")

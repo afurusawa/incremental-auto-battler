@@ -15,13 +15,15 @@ ERROR = re.compile(r"^\s*(SCRIPT ERROR:|ERROR:|Parse Error:)", re.M)
 
 
 def run(binary: str, arguments: list[str], log: Path, project: Path = ROOT / "game") -> subprocess.CompletedProcess:
-    result = subprocess.run(
-        [binary, "--headless", "--path", str(project), *arguments],
-        capture_output=True, text=True, timeout=90,
-    )
-    log.write_text(result.stdout + result.stderr, encoding="utf-8")
-    print(result.stdout + result.stderr, end="")
-    return result
+    # Write while the process runs so a timeout still leaves its diagnostics on disk.
+    with log.open("w", encoding="utf-8") as output:
+        result = subprocess.run(
+            [binary, "--headless", "--path", str(project), *arguments],
+            stdout=output, stderr=subprocess.STDOUT, timeout=90,
+        )
+    text = log.read_text(encoding="utf-8")
+    print(text, end="")
+    return subprocess.CompletedProcess(result.args, result.returncode, stdout=text, stderr="")
 
 
 def main() -> int:
