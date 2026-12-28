@@ -16,8 +16,7 @@ def main() -> int:
     config = json.loads((ROOT / "tools/toolchain.json").read_text())
     command = [
         "npx", "--yes", "skills@" + config["skills_cli_version"], "install",
-        "--agent", *config["skill_agents"], "--frozen-lockfile", "--no-gitignore",
-        "--no-config", "--no-telemetry",
+        "--agent", *config["skill_agents"], "--frozen-lockfile",
     ]
     return subprocess.run(command, cwd=ROOT).returncode
 
