@@ -1,0 +1,15 @@
+# Godot generates its import cache locally. Track .gd.uid files with scripts.
+.godot/
+builds/
+exports/
+
+# Local tools, evidence, and credentials.
+.tools/
+.scratch/
+.venv/
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+.DS_Store

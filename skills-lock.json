@@ -1,0 +1,405 @@
+{
+  "skills": {
+    "ask-matt": {
+      "commit": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "computedHash": "e653ea2535f029528ffbc15f3380a530b860c330dcae274199b4132b2adcd877",
+      "ref": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "skillPath": "skills/engineering/ask-matt/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "code-review": {
+      "commit": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "computedHash": "1bcd7a01fbe7aac807def8ae9248b2c30ee8ccf0c4b66971de1b2f44eb8fcd9f",
+      "ref": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "skillPath": "skills/engineering/code-review/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "codebase-design": {
+      "commit": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "computedHash": "d40f025dc1b0f2020663260f38f2bcb8d6ed3523afb11e5fda624b01238677e8",
+      "ref": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "skillPath": "skills/engineering/codebase-design/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "create-verification-skill": {
+      "commit": "8b6f0a1f7f2bb11009816b76701f03ed5ebb56c7",
+      "computedHash": "8922d9f88a8376171d1c267f9a5e39e8e02e645f73db2a47d634d1502e53807b",
+      "ref": "8b6f0a1f7f2bb11009816b76701f03ed5ebb56c7",
+      "skillPath": "skills/create-verification-skill/SKILL.md",
+      "source": "backnotprop/pstack",
+      "sourceType": "github"
+    },
+    "diagnosing-bugs": {
+      "commit": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "computedHash": "87c78ae966e591f9ceb177789cc5cc9de69277cd26679ffd36ca5300f430d513",
+      "ref": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "skillPath": "skills/engineering/diagnosing-bugs/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "domain-modeling": {
+      "commit": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "computedHash": "e528181cc3ef908ba6267c47ec9877d4ac904fa5e74e7fdd106d4b067a687116",
+      "ref": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "skillPath": "skills/engineering/domain-modeling/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "game-ai": {
+      "commit": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "computedHash": "a93393f80bb1250f5b41299c5d8cb60d920affbec1d698e4ce2788edf5c6953b",
+      "ref": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "skillPath": "skills/disciplines/game-ai/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
+    "game-feel": {
+      "commit": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "computedHash": "73ad50b4cb192f819a9084c1ac4416081ee6d38753e5878d89eeafe2d44c542c",
+      "ref": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "skillPath": "skills/disciplines/game-feel/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
+    "game-ui-ux": {
+      "commit": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "computedHash": "bade8de1b5e88fe23ef7ae8b2e487b2d9240972de8b3f8a449d99441a1b4eeeb",
+      "ref": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "skillPath": "skills/disciplines/game-ui-ux/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
+    "godot-3d-essentials": {
+      "commit": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "computedHash": "cdc9017c459af2884135383ce69a76eddd1100c9708bce087976664d6f418c4a",
+      "ref": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "skillPath": "skills/godot/godot-3d-essentials/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
+    "godot-animation": {
+      "commit": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "computedHash": "9d4e42d704b952a6cf4f79390b5a295d7bc33081cb373ffdde2b4a5cd198f69a",
+      "ref": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "skillPath": "skills/godot/godot-animation/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
+    "godot-export": {
+      "commit": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "computedHash": "c700039477255922e50936f46c1ff2ac9ca65eee59bb3f1f38403b97b7b2b5dd",
+      "ref": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "skillPath": "skills/godot/godot-export/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
+    "godot-gdscript": {
+      "commit": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "computedHash": "ceef46876e8a080866d1207f52c4311c3e0982a89ad302d3135563465f90a81b",
+      "ref": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "skillPath": "skills/godot/godot-gdscript/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
+    "godot-gdscript-headless-testing": {
+      "commit": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "computedHash": "bb7a9a2c93501b7f8ff21c8f0f89d0973531453f33aa5e1806c28a67336480ea",
+      "ref": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "skillPath": "skills/godot/godot-gdscript-headless-testing/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
+    "godot-multiplayer": {
+      "commit": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "computedHash": "27311d3eacb01d34b642c50aa9e38b9f602bb539bb77ba90440502d8c36f4613",
+      "ref": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "skillPath": "skills/godot/godot-multiplayer/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
+    "godot-nodes-scenes": {
+      "commit": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "computedHash": "3bf962be13fc1d358728272f6525c09d38e7ceaed80b38058f027548e7efd4cb",
+      "ref": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "skillPath": "skills/godot/godot-nodes-scenes/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
+    "godot-physics": {
+      "commit": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "computedHash": "328dc3d53cffa7b26d55e90136b186cc08cb03db42bafe7e8339e7ece1becad0",
+      "ref": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "skillPath": "skills/godot/godot-physics/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
+    "godot-resources": {
+      "commit": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "computedHash": "55f2fffffc0af56f72269fab1b5a4d3f59569839dbe439b9123837374883a805",
+      "ref": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "skillPath": "skills/godot/godot-resources/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
+    "godot-signals-groups": {
+      "commit": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "computedHash": "7ea63814a3236deb2dccfa6cc70dead000479c713230968c98b07a700ea1e742",
+      "ref": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "skillPath": "skills/godot/godot-signals-groups/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
+    "godot-ui-control": {
+      "commit": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "computedHash": "3c389606b5f71e0bf5c639c156a7a53fb1c3ce958eb30ed8939e656273192f01",
+      "ref": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "skillPath": "skills/godot/godot-ui-control/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
+    "grill-me": {
+      "commit": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "computedHash": "ab1acb9fbd9eaee03da254abb8a8de228d1e7a07475fe959da4a5eefa34ea4b9",
+      "ref": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "skillPath": "skills/productivity/grill-me/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "grill-with-docs": {
+      "commit": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "computedHash": "02e258f41d210f9b2e7cce9faf62b3c59e8fcebe5d2736369c3cd07d471324f8",
+      "ref": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "skillPath": "skills/engineering/grill-with-docs/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "grilling": {
+      "commit": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "computedHash": "d5a97de4772ce8bd340be2870235fe94a0c97ec19cfb33f1d9459d59a9dbbd40",
+      "ref": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "skillPath": "skills/productivity/grilling/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "handoff": {
+      "commit": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "computedHash": "1b0bcb3a4fc86b2fd3ced50146d519ae7a244097b56c9ae5c806e81654fddafb",
+      "ref": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "skillPath": "skills/productivity/handoff/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "implement": {
+      "commit": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "computedHash": "1404da6071a7fbce0cc37fcb035339f9181bb421d9c5751c3d59259389e21558",
+      "ref": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "skillPath": "skills/engineering/implement/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "implement-spec": {
+      "commit": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "computedHash": "e7c9931a6b11f437d035be6138870be99e924ff717b5c568e80b4252cf316a2e",
+      "ref": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "skillPath": "skills/engineering/implement-spec/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "improve-codebase-architecture": {
+      "commit": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "computedHash": "a29257203a34853650b57382c47021713d7124401f57e8c7c7e5347a0fbd9455",
+      "ref": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "skillPath": "skills/engineering/improve-codebase-architecture/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "input-systems": {
+      "commit": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "computedHash": "db249b5994dc91884959603f514823529a31d05ab25a5b5ba5153a15ad1b9e37",
+      "ref": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "skillPath": "skills/disciplines/input-systems/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
+    "maintain-verification-skill": {
+      "commit": "8b6f0a1f7f2bb11009816b76701f03ed5ebb56c7",
+      "computedHash": "da23f8f80fb3730279fcc332fd9c30327f28889ee7bc71391b9dcaccf77f04bd",
+      "ref": "8b6f0a1f7f2bb11009816b76701f03ed5ebb56c7",
+      "skillPath": "skills/maintain-verification-skill/SKILL.md",
+      "source": "backnotprop/pstack",
+      "sourceType": "github"
+    },
+    "optimize-tests": {
+      "commit": "f4c03f53986e7001241d7e63ecfba7c3a29d2f62",
+      "computedHash": "c98737b6176f3615f559c66eb6ba415d003f996fe79dca5c4b8b8f491a0ca293",
+      "ref": "f4c03f53986e7001241d7e63ecfba7c3a29d2f62",
+      "skillPath": "skills/optimize-tests/SKILL.md",
+      "source": "afurusawa/skills",
+      "sourceType": "github"
+    },
+    "performance-optimization": {
+      "commit": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "computedHash": "a879f5955e9513726289759e6c79b888c733ceafbe0a3f94c4297812ef16949c",
+      "ref": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "skillPath": "skills/disciplines/performance-optimization/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
+    "pr": {
+      "commit": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "computedHash": "a66195583d0f9323004cdd4da169f93449071f29023671f3e31a916e740f6861",
+      "ref": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "skillPath": "skills/engineering/pr/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "principle-prove-it-works": {
+      "commit": "8b6f0a1f7f2bb11009816b76701f03ed5ebb56c7",
+      "computedHash": "6b8cb78358692d4a89ed278de466e590fb22511c4df1fb4b88b1c59a3d3be54f",
+      "ref": "8b6f0a1f7f2bb11009816b76701f03ed5ebb56c7",
+      "skillPath": "skills/principle-prove-it-works/SKILL.md",
+      "source": "backnotprop/pstack",
+      "sourceType": "github"
+    },
+    "prototype": {
+      "commit": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "computedHash": "3401d13909707b567ebffae8759651699929ab1a4a771b71a2de9730712c6361",
+      "ref": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "skillPath": "skills/engineering/prototype/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "prototype-fast": {
+      "commit": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "computedHash": "ca07acbc3da4584d9dec4fb17a74b75ef1981fd782ed410a01ed42138580ce0d",
+      "ref": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "skillPath": "skills/workflows/prototype-fast/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
+    "research": {
+      "commit": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "computedHash": "7662666af51f8b1672ed7d88360d4b82656da21bb7b11c49e956eeb3036b85d5",
+      "ref": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "skillPath": "skills/engineering/research/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "retro": {
+      "commit": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "computedHash": "b8a9784599cae6ee8fcb214ae02ed857a1b36503ea1bc82bbe9fd8c149a87aaf",
+      "ref": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "skillPath": "skills/engineering/retro/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "retro-explain": {
+      "commit": "f4c03f53986e7001241d7e63ecfba7c3a29d2f62",
+      "computedHash": "b18157e1acde4ef3700725d5ba34e47eea7c729a077afefbd78b2780d4a0bc2c",
+      "ref": "f4c03f53986e7001241d7e63ecfba7c3a29d2f62",
+      "skillPath": "skills/retro-explain/SKILL.md",
+      "source": "afurusawa/skills",
+      "sourceType": "github"
+    },
+    "setup-matt-pocock-skills": {
+      "commit": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "computedHash": "9374516d587925001361f819bf849fbd023255deaf8b0b33d1e26fc2f1b50d05",
+      "ref": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "skillPath": "skills/engineering/setup-matt-pocock-skills/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "tdd": {
+      "commit": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "computedHash": "bffd3030bb0bf970d839dbff3e643492a45932d2a33e61edc8f193f4f69159a1",
+      "ref": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "skillPath": "skills/engineering/tdd/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "teach": {
+      "commit": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "computedHash": "6bc7be78af568fde6118b80731e3499ce6a7ee031ecb8c135218dbb26406dee0",
+      "ref": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "skillPath": "skills/productivity/teach/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "to-product-owner": {
+      "commit": "f4c03f53986e7001241d7e63ecfba7c3a29d2f62",
+      "computedHash": "a5412d7850186e6bac68352c5eb8eadd41cf91e0d641085fd3484489197bf2c7",
+      "ref": "f4c03f53986e7001241d7e63ecfba7c3a29d2f62",
+      "skillPath": "skills/to-product-owner/SKILL.md",
+      "source": "afurusawa/skills",
+      "sourceType": "github"
+    },
+    "to-questionnaire": {
+      "commit": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "computedHash": "0bcb2b31a45a3d176daa07c16d6532ee7819b802de081090c3fa856702767b13",
+      "ref": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "skillPath": "skills/productivity/to-questionnaire/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "to-spec": {
+      "commit": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "computedHash": "eb934b5eda9523c7853a2741544bd4721ee1bea471f5a04f8397827f67bdbdda",
+      "ref": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "skillPath": "skills/engineering/to-spec/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "to-tickets": {
+      "commit": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "computedHash": "47fd8213fdeb06518742443d9acee53deeded22572a88d8528dfca523234503b",
+      "ref": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "skillPath": "skills/engineering/to-tickets/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "triage": {
+      "commit": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "computedHash": "4342a07c9ebe0696713ec93a883c46e56503a587a34d824fabab5ca61e3bdfbb",
+      "ref": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "skillPath": "skills/engineering/triage/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "wait-what": {
+      "commit": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "computedHash": "70c9bf9f5a84b6849760f9492f569d5aa12307a0310323fde5f583144730c26c",
+      "ref": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "skillPath": "skills/productivity/wait-what/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "wayfinder": {
+      "commit": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "computedHash": "06a01b840b54691c52a158e4f6da070eb7442743c6c7bb202ad39b5ccf312c10",
+      "ref": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "skillPath": "skills/engineering/wayfinder/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "wizard": {
+      "commit": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "computedHash": "54d1fd71fbe6492a4c9ad929804cbccb4ba26564229b47d5b29e321513aced41",
+      "ref": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "skillPath": "skills/engineering/wizard/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "writing-for-agents": {
+      "commit": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "computedHash": "e79a2476b2417b228922453478d9505a6b9af19f3a412e560728ce62ed3555ca",
+      "ref": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "skillPath": "skills/productivity/writing-for-agents/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

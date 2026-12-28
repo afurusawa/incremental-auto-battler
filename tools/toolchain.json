@@ -1,0 +1,6 @@
+{
+  "godot_version": "4.8.stable",
+  "skills_cli_version": "1.12.2",
+  "skill_agents": ["codex", "claude-code"],
+  "repository": "afurusawa/incremental-auto-battler"
+}
