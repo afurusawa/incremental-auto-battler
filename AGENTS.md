@@ -2,9 +2,10 @@
 
 ## Current scope
 
-- The current milestone is workflow and tools setup. Start game implementation when the user requests that milestone.
+- The current milestone is the first playable solo battle. Deliver one requested checkpoint at a time.
 - Read `docs/agents/workflow.md` before planning a milestone or working an implementation ticket.
 - Before Godot work, read `tools/toolchain.json` and `docs/agents/verification.md`.
+- Movement, restart, or HUD verification: `.agents/skills/verify-game/SKILL.md`.
 - Before performance work, resolve the open measurement decisions in `docs/agents/workflow.md` with the user. The crowd target is a design goal, not a measured capability.
 
 ## Work and ownership

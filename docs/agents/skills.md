@@ -15,6 +15,10 @@
 
 Load skill bodies when the task calls for them. A task does not need every installed skill.
 
+## Project-owned verification
+
+`verify-game` is project-owned. Its source and feature map live in `.agents/skills/verify-game/`, with a relative link at `.claude/skills/verify-game`. `scripts/check_setup.py` registers it separately from the pinned upstream inventory. Keep it outside `skills-lock.json`; update it with the actual game controls and prove its recipes after changes.
+
 ## Restore
 
 The installed files are tracked, so a normal clone already includes them. To restore missing files or agent links from the lockfile:

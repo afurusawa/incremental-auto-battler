@@ -1,0 +1,31 @@
+# Repeatable restart
+
+Restore the hero to the gold starting ring and clear old movement orders while applying the explicitly selected mode to the fresh attempt.
+
+## Sub-features
+
+- `restart-button`: the Restart button restores the start.
+- `restart-key`: R and Enter start fresh attempts.
+- `restart-clear`: an old clicked destination never resumes after restart.
+- `restart-mode`: the chosen mode applies to the new attempt and remains usable.
+
+## How to get to it (user POV)
+
+Start an attempt and move away from the ring. Optionally choose the next attempt's mode. Click Restart, press R, or press Enter. All three return to the same start.
+
+## Driving it with Windows native input
+
+Preconditions: use the foreground owned 1152x720 window from the movement recipe. Run `python3 .agents/skills/verify-game/scripts/verify_game.py`; it includes these steps.
+
+- Button reset: after WASD movement, choose Right-click and click Restart at 1040,622. `08-button-restart.png` shows the hero back at the gold ring, with Right-click active.
+- Pending order: right-click the ground at 850,260. `10-ground-click.png` shows the hero moving toward the visible destination.
+- Keyboard reset: press R before arrival. `11-key-restart.png` shows the starting position.
+- Stale-order rejection: wait three seconds. `12-no-stale-order.png` must match the starting hero position and show no pending ring.
+- Mode retention: right-click ground at 390,300. `13-arrive.png` proves the chosen Right-click mode still works; `14-stopped.png` proves arrival stops movement.
+- Enter reset: press 1 and Enter. `15-key-select-wasd.png` shows the starting position with WASD active. Hold D to prove the new mode works.
+
+## Gotchas
+
+- Restart clears a stored destination and steering. A movement key deliberately held after restart is fresh input and can move the hero again.
+- Reset before reaching the clicked location. Restart after arrival does not prove that pending orders were cleared.
+- Compare the delayed screenshot with the initial READY hero position, not just with the frame immediately after restart.

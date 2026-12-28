@@ -1,0 +1,325 @@
+#!/usr/bin/env python3
+"""Drive an owned Godot window with native Windows input; preserve PNG evidence."""
+
+import argparse
+import ctypes as c
+from ctypes import wintypes as w
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import re
+import struct
+import subprocess
+import sys
+import time
+import zlib
+
+ROOT = Path(__file__).resolve().parents[4]
+sys.path.insert(0, str(ROOT / "scripts"))
+from godot import checked_engine
+
+
+class Keyboard(c.Structure):
+    _fields_ = [("vk", w.WORD), ("scan", w.WORD), ("flags", w.DWORD),
+                ("time", w.DWORD), ("extra", c.c_size_t)]
+
+
+class Mouse(c.Structure):
+    _fields_ = [("dx", w.LONG), ("dy", w.LONG), ("data", w.DWORD),
+                ("flags", w.DWORD), ("time", w.DWORD), ("extra", c.c_size_t)]
+
+
+class InputUnion(c.Union):
+    _fields_ = [("keyboard", Keyboard), ("mouse", Mouse)]
+
+
+class Input(c.Structure):
+    _anonymous_ = ("value",)
+    _fields_ = [("type", w.DWORD), ("value", InputUnion)]
+
+
+class BitmapInfo(c.Structure):
+    _fields_ = [("size", w.DWORD), ("width", w.LONG), ("height", w.LONG),
+                ("planes", w.WORD), ("bits", w.WORD), ("compression", w.DWORD),
+                ("image_size", w.DWORD), ("xppm", w.LONG), ("yppm", w.LONG),
+                ("colors", w.DWORD), ("important", w.DWORD)]
+
+
+class Desktop:
+    """Native input and screenshots, scoped to the subprocess window."""
+
+    def __init__(self, process: subprocess.Popen):
+        self.process = process
+        self.user = c.WinDLL("user32", use_last_error=True)
+        self.gdi = c.WinDLL("gdi32", use_last_error=True)
+        self.user.SetProcessDPIAware()
+        self.user.GetForegroundWindow.restype = w.HWND
+        self.user.GetDC.argtypes = [w.HWND]
+        self.user.GetDC.restype = w.HDC
+        self.user.ReleaseDC.argtypes = [w.HWND, w.HDC]
+        self.user.SetForegroundWindow.argtypes = [w.HWND]
+        self.user.IsWindowVisible.argtypes = [w.HWND]
+        self.user.GetWindowThreadProcessId.argtypes = [w.HWND, c.POINTER(w.DWORD)]
+        self.user.GetClientRect.argtypes = [w.HWND, c.POINTER(w.RECT)]
+        self.user.ClientToScreen.argtypes = [w.HWND, c.POINTER(w.POINT)]
+        self.user.SendInput.argtypes = [w.UINT, c.POINTER(Input), c.c_int]
+        self.user.GetAsyncKeyState.argtypes = [c.c_int]
+        self.user.GetAsyncKeyState.restype = w.SHORT
+        self.gdi.CreateCompatibleDC.argtypes = [w.HDC]
+        self.gdi.CreateCompatibleDC.restype = w.HDC
+        self.gdi.CreateCompatibleBitmap.argtypes = [w.HDC, c.c_int, c.c_int]
+        self.gdi.CreateCompatibleBitmap.restype = w.HBITMAP
+        self.gdi.SelectObject.argtypes = [w.HDC, w.HGDIOBJ]
+        self.gdi.SelectObject.restype = w.HGDIOBJ
+        self.gdi.BitBlt.argtypes = [w.HDC, c.c_int, c.c_int, c.c_int, c.c_int,
+                                    w.HDC, c.c_int, c.c_int, w.DWORD]
+        self.gdi.GetDIBits.argtypes = [w.HDC, w.HBITMAP, w.UINT, w.UINT,
+                                      c.c_void_p, c.POINTER(BitmapInfo), w.UINT]
+        self.gdi.DeleteObject.argtypes = [w.HGDIOBJ]
+        self.gdi.DeleteDC.argtypes = [w.HDC]
+        self.hwnd = None
+        callback_type = c.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+
+        def candidate(hwnd, _):
+            pid = w.DWORD()
+            self.user.GetWindowThreadProcessId(hwnd, c.byref(pid))
+            if pid.value == process.pid and self.user.IsWindowVisible(hwnd):
+                self.hwnd = hwnd
+            return True
+
+        callback = callback_type(candidate)
+        self.user.EnumWindows.argtypes = [callback_type, w.LPARAM]
+        deadline = time.monotonic() + 15
+        while self.hwnd is None and time.monotonic() < deadline:
+            if process.poll() is not None:
+                raise RuntimeError("Godot exited before exposing its game window")
+            self.user.EnumWindows(callback, 0)
+            time.sleep(0.1)
+        if self.hwnd is None:
+            raise RuntimeError("Owned game window did not appear within 15 seconds")
+        self.user.SetForegroundWindow(self.hwnd)
+        time.sleep(0.4)
+        self.doctor()
+
+    def doctor(self) -> None:
+        pid = w.DWORD()
+        self.user.GetWindowThreadProcessId(self.hwnd, c.byref(pid))
+        rect = w.RECT()
+        self.user.GetClientRect(self.hwnd, c.byref(rect))
+        if self.process.poll() is not None or pid.value != self.process.pid:
+            raise RuntimeError("The verification process no longer owns the window")
+        if (rect.right, rect.bottom) != (1152, 720):
+            raise RuntimeError("Verification requires a 1152x720 client area")
+        if self.user.GetForegroundWindow() != self.hwnd:
+            raise RuntimeError("Game lost focus; stop rather than send input to another app")
+
+    def _send(self, event: Input) -> None:
+        self.doctor()
+        if self.user.SendInput(1, c.byref(event), c.sizeof(Input)) != 1:
+            raise c.WinError(c.get_last_error())
+
+    def key(self, key: str, seconds: float = 0.1) -> None:
+        vk = 0x0D if key == "ENTER" else ord(key.upper())
+        scan = self.user.MapVirtualKeyW(vk, 0)
+        down = Input(type=1, keyboard=Keyboard(scan=scan, flags=8))
+        up = Input(type=1, keyboard=Keyboard(scan=scan, flags=10))
+        self._send(down)
+        try:
+            time.sleep(seconds)
+        finally:
+            # Release even if focus changes, so a failed run cannot strand a held key.
+            if self.user.SendInput(1, c.byref(up), c.sizeof(Input)) != 1:
+                raise c.WinError(c.get_last_error())
+        time.sleep(0.2)
+        if self.user.GetAsyncKeyState(vk) & 0x8000:
+            raise RuntimeError(f"{key} is still held at the desktop after release; input was interrupted")
+
+    def click(self, x: int, y: int, right: bool = False) -> None:
+        self.doctor()
+        point = w.POINT(x, y)
+        self.user.ClientToScreen(self.hwnd, c.byref(point))
+        if not self.user.SetCursorPos(point.x, point.y):
+            raise c.WinError(c.get_last_error())
+        down, up = (8, 16) if right else (2, 4)
+        self._send(Input(type=0, mouse=Mouse(flags=down)))
+        try:
+            time.sleep(0.05)
+        finally:
+            self.user.SendInput(1, c.byref(Input(type=0, mouse=Mouse(flags=up))), c.sizeof(Input))
+        time.sleep(0.15)
+
+    def screenshot(self, path: Path) -> dict:
+        self.doctor()
+        width, height = 1152, 720
+        origin = w.POINT(0, 0)
+        self.user.ClientToScreen(self.hwnd, c.byref(origin))
+        screen = self.user.GetDC(None)
+        memory = self.gdi.CreateCompatibleDC(screen)
+        bitmap = self.gdi.CreateCompatibleBitmap(screen, width, height)
+        old = self.gdi.SelectObject(memory, bitmap)
+        data = c.create_string_buffer(width * height * 4)
+        info = BitmapInfo(size=c.sizeof(BitmapInfo), width=width, height=-height, planes=1, bits=32)
+        try:
+            if not self.gdi.BitBlt(memory, 0, 0, width, height, screen, origin.x, origin.y, 0x00CC0020):
+                raise c.WinError(c.get_last_error())
+            self.gdi.SelectObject(memory, old)
+            if self.gdi.GetDIBits(memory, bitmap, 0, height, data, c.byref(info), 0) != height:
+                raise RuntimeError("Could not capture the game client area")
+        finally:
+            self.gdi.DeleteObject(bitmap)
+            self.gdi.DeleteDC(memory)
+            self.user.ReleaseDC(None, screen)
+        raw = data.raw
+        rgb = bytearray(width * height * 3)
+        rgb[0::3], rgb[1::3], rgb[2::3] = raw[2::4], raw[1::4], raw[0::4]
+
+        def chunk(kind: bytes, value: bytes) -> bytes:
+            return struct.pack(">I", len(value)) + kind + value + struct.pack(">I", zlib.crc32(kind + value))
+
+        rows = b"".join(b"\0" + rgb[y * width * 3:(y + 1) * width * 3] for y in range(height))
+        path.write_bytes(
+            b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">2I5B", width, height, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+        )
+        # Observe the cyan hero in the actual screenshot, without reading game state.
+        points = []
+        for y in range(135, 545):
+            for x in range(200, 950):
+                index = (y * width + x) * 4
+                blue, green, red = raw[index:index + 3]
+                if red < 100 and green > 180 and blue > 180:
+                    points.append((x, y))
+        if len(points) < 50:
+            raise RuntimeError("Cyan hero not distinguishable in the captured scene")
+        return {"x": sum(p[0] for p in points) / len(points),
+                "y": sum(p[1] for p in points) / len(points), "pixels": len(points)}
+
+
+def journey(desktop: Desktop, evidence: Path, events: list[dict]) -> None:
+    def record(action: str, name: str) -> dict:
+        shot = evidence / (name + ".png")
+        hero = desktop.screenshot(shot)
+        events.append({"action": action, "screenshot": shot.name, "hero": hero,
+                       "utc": datetime.now(timezone.utc).isoformat()})
+        (evidence / "actions.json").write_text(json.dumps(events, indent=2), encoding="utf-8")
+        return hero
+
+    def same(left: dict, right: dict) -> bool:
+        return abs(left["x"] - right["x"]) < 3 and abs(left["y"] - right["y"]) < 3
+
+    def require(condition: bool, message: str) -> None:
+        if not condition:
+            raise RuntimeError(message)
+
+    start = record("Launch to READY with WASD selected", "01-ready")
+    desktop.key("D", 0.25)
+    require(same(start, record("D before Start", "02-before-start")), "Movement began before Start")
+    desktop.key("ENTER")
+    record("Enter starts WASD attempt", "03-start")
+    previous = start
+    for key, axis, sign in [("D", "x", 1), ("W", "y", -1), ("A", "x", -1), ("S", "y", 1)]:
+        desktop.key(key, 0.45)
+        current = record(f"Hold {key} for 0.45 seconds, then release", "04-wasd-" + key.lower())
+        require(sign * (current[axis] - previous[axis]) > 20, key + " did not steer the visible hero")
+        previous = current
+    time.sleep(0.3)
+    require(same(previous, record("All movement keys released", "05-release")), "Hero moved after release")
+    desktop.click(850, 260, right=True)
+    require(same(previous, record("Right-click in WASD mode", "06-wasd-ignore-click")), "WASD accepted a destination")
+    desktop.click(260, 622)
+    record("Select Right-click with its button before restart", "07-select-click")
+    desktop.click(1040, 622)
+    require(same(start, record("Click Restart button", "08-button-restart")), "Restart did not restore the starting position")
+    desktop.key("D", 0.3)
+    require(same(start, record("D in right-click mode", "09-ignore-key")), "Right-click mode accepted WASD input")
+    desktop.click(850, 260, right=True)
+    moved = record("Right-click visible ground", "10-ground-click")
+    require(moved["x"] > start["x"] + 10, "Ground click did not move the hero")
+    desktop.key("R")
+    require(same(start, record("R during a pending destination", "11-key-restart")), "R did not reset the hero")
+    time.sleep(3.0)
+    require(same(start, record("Wait three seconds after restart", "12-no-stale-order")), "Old destination resumed after restart")
+    desktop.click(390, 300, right=True)
+    time.sleep(2.5)
+    arrived = record("New ground click after restart; wait for arrival", "13-arrive")
+    require(arrived["x"] < start["x"] - 100, "Chosen right-click mode did not survive restart")
+    time.sleep(0.5)
+    require(same(arrived, record("Wait at destination", "14-stopped")), "Hero did not stop at the destination")
+    desktop.key("1")
+    desktop.key("ENTER")
+    require(same(start, record("1 selects WASD; Enter restarts", "15-key-select-wasd")), "Keyboard mode selection and start failed")
+    desktop.key("D", 0.4)
+    require(record("D after selecting WASD", "16-wasd-again")["x"] > start["x"] + 20, "WASD selection did not apply")
+    desktop.click(100, 622)
+    desktop.key("2")
+    desktop.key("R")
+    desktop.click(850, 260, right=True)
+    require(record("WASD button, then 2 and R choose Right-click", "17-key-select-click")["x"] > start["x"] + 10,
+            "Keyboard Right-click selection did not apply")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--doctor", action="store_true", help="Check platform and pinned engine without launching")
+    args = parser.parse_args()
+    if os.name != "nt":
+        print("FAIL: native rendered verification requires Windows and an unlocked desktop")
+        return 1
+    binary, version = checked_engine()
+    if args.doctor:
+        print(f"PASS: Windows; pinned standard Godot {version} at {binary}")
+        print("The journey also checks its live PID, foreground window, and client size before every action.")
+        return 0
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    evidence = ROOT / ".scratch/verify-game" / stamp
+    evidence.mkdir(parents=True)
+    print(f"Evidence: {evidence}", flush=True)
+    lock = ROOT / ".scratch/verify-game/active.lock"
+    process = None
+    events: list[dict] = []
+    result = {"version": version, "evidence": str(evidence), "passed": False,
+              "human_playtest": "not performed", "performance": "not measured"}
+    try:
+        owned_lock = lock.open("x", encoding="utf-8")
+    except FileExistsError:
+        print(f"FAIL: another verification run owns {lock}. Inspect it before removing a stale lock.")
+        return 1
+    with owned_lock, (evidence / "engine.log").open("w", encoding="utf-8") as log:
+        try:
+            owned_lock.write(str(os.getpid()))
+            owned_lock.flush()
+            process = subprocess.Popen(
+                [binary, "--path", str(ROOT / "game"), "--resolution", "1152x720", "--position", "80,80"],
+                stdout=log, stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NO_WINDOW,
+            )
+            result["pid"] = process.pid
+            (evidence / "result.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+            desktop = Desktop(process)
+            journey(desktop, evidence, events)
+            result["passed"] = True
+        except Exception as error:
+            result["error"] = str(error)
+            print("FAIL:", error)
+        finally:
+            if process is not None:
+                if process.poll() is None:
+                    process.terminate()
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=5)
+                result["process_stopped"] = process.poll() is not None
+    lock.unlink()
+    if re.search(r"^\s*(SCRIPT ERROR:|ERROR:|Parse Error:)", (evidence / "engine.log").read_text(encoding="utf-8"), re.M):
+        result["passed"] = False
+        result["error"] = "Engine logged a script or runtime error"
+    result["screenshots_preserved"] = len(list(evidence.glob("*.png")))
+    (evidence / "result.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+    print(json.dumps(result, indent=2))
+    return 0 if result["passed"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

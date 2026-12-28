@@ -1,6 +1,6 @@
 # Development workflow
 
-The initial milestone installs and configures the development workflow. Game implementation, animation labs, scenario runners, multiplayer, and battle benchmarks are later milestones.
+The current milestone is the first playable solo battle. Deliver the requested checkpoint from the approved GitHub specification.
 
 ## From an idea to a completed slice
 

@@ -7,6 +7,7 @@ import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+PROJECT_SKILLS = {"verify-game"}
 
 
 def validate(root: Path = ROOT) -> list[str]:
@@ -42,11 +43,15 @@ def validate(root: Path = ROOT) -> list[str]:
     if not skills_root.is_dir():
         return failures + ["Missing .agents/skills directory"]
     actual = {p.name for p in skills_root.iterdir() if p.is_dir()}
-    if actual != set(skills):
-        failures.append(f"Skill inventory differs from lockfile: {sorted(actual ^ set(skills))}")
+    expected = set(skills) | PROJECT_SKILLS
+    if actual != expected:
+        failures.append(f"Skill inventory differs from registered skills: {sorted(actual ^ expected)}")
+    if PROJECT_SKILLS & set(skills):
+        failures.append("Project-owned skills must stay outside the upstream lockfile")
 
-    for name, entry in skills.items():
-        if not isinstance(entry, dict):
+    for name in sorted(expected):
+        entry = skills.get(name)
+        if name not in PROJECT_SKILLS and not isinstance(entry, dict):
             failures.append(f"Invalid lock entry for {name}")
             continue
         if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", name):
@@ -63,13 +68,14 @@ def validate(root: Path = ROOT) -> list[str]:
             failures.append(f"Missing frontmatter for {name}")
         elif not re.search(rf"^name:\s*['\"]?{re.escape(name)}['\"]?\s*$", frontmatter[1], re.M):
             failures.append(f"Frontmatter name differs for {name}")
-        commit = entry.get("commit", "")
-        if entry.get("sourceType") != "github" or not re.fullmatch(r"[0-9a-f]{40}", commit):
-            failures.append(f"Source commit is not pinned for {name}")
-        if entry.get("ref") != commit:
-            failures.append(f"Source ref differs from pinned commit for {name}")
-        if not re.fullmatch(r"[0-9a-f]{64}", entry.get("computedHash", "")):
-            failures.append(f"Missing installer content hash for {name}")
+        if name not in PROJECT_SKILLS:
+            commit = entry.get("commit", "")
+            if entry.get("sourceType") != "github" or not re.fullmatch(r"[0-9a-f]{40}", commit):
+                failures.append(f"Source commit is not pinned for {name}")
+            if entry.get("ref") != commit:
+                failures.append(f"Source ref differs from pinned commit for {name}")
+            if not re.fullmatch(r"[0-9a-f]{64}", entry.get("computedHash", "")):
+                failures.append(f"Missing installer content hash for {name}")
         link = root / ".claude/skills" / name
         if not link.is_symlink() or link.resolve() != folder.resolve():
             failures.append(f"Claude Code link is missing or incorrect for {name}")
@@ -80,6 +86,10 @@ def validate(root: Path = ROOT) -> list[str]:
     for companion in (
         ".agents/skills/writing-for-agents/SKILL-MECHANICS.md",
         ".agents/skills/create-verification-skill/references/feature-map-example/README.md",
+        ".agents/skills/verify-game/scripts/verify_game.py",
+        ".agents/skills/verify-game/features/README.md",
+        ".agents/skills/verify-game/features/movement.md",
+        ".agents/skills/verify-game/features/restart.md",
     ):
         if not (root / companion).is_file():
             failures.append(f"Missing companion file {companion}")
@@ -100,8 +110,9 @@ def main() -> int:
             print(f"FAIL: {failure}", file=sys.stderr)
         return 1
     lock = json.loads((ROOT / "skills-lock.json").read_text())
-    print(f"PASS: workflow configuration and {len(lock['skills'])} pinned skills with agent links")
-    print("Scope: repository setup only; gameplay and performance have not been tested")
+    print(f"PASS: workflow configuration, {len(lock['skills'])} pinned skills, "
+          f"and {len(PROJECT_SKILLS)} project-owned skill with agent links")
+    print("Scope: repository setup only; this check does not run gameplay or measure performance")
     return 0
 
 
