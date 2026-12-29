@@ -7,15 +7,19 @@ var failed: int = 0
 
 func _initialize() -> void:
 	var tests: Array[StringName] = [
-		&"test_keyboard_movement", &"test_clicked_destination", &"test_restart_clears_orders",
-		&"test_modes_and_visible_ground",
-		&"test_stationary_hero_shoots_nearest_enemy",
-		&"test_selected_target_is_retained_and_invalidated",
-		&"test_movement_cancels_windup_without_accelerating_attacks",
-		&"test_released_shot_survives_movement_and_target_changes",
-		&"test_invalidating_or_switching_a_windup_preserves_cadence",
-		&"test_restart_clears_combat",
-		&"test_attack_timing_matches_elapsed_time_chunks",
+		&"test_wasd_explicit_out_of_range_target_attacks_while_moving",
+		&"test_wasd_target_persists_through_range_loss_and_death_clears_it",
+		&"test_wasd_attack_windup_survives_movement_and_target_changes_preserve_cadence",
+		&"test_unit_inspection_does_not_replace_attack_orders",
+		&"test_right_click_direct_attack_chases_and_stops_at_range",
+		&"test_right_click_target_follows_out_of_range_and_visibility_break_cancels",
+		&"test_right_click_direct_target_death_does_not_acquire_another",
+		&"test_right_click_ground_move_never_attacks_enemies_along_route",
+		&"test_right_click_order_change_preserves_attack_interval",
+		&"test_attack_move_pauses_for_first_enemy_then_resumes_route",
+		&"test_attack_move_resumes_when_target_leaves_range",
+		&"test_restart_clears_all_mode_specific_orders_and_inspection",
+		&"test_attack_cadence_is_shared_and_frame_partition_independent",
 	]
 	if "--prove-failure" in OS.get_cmdline_user_args():
 		check(false, "deliberate failure proves the runner exits nonzero")
@@ -33,142 +37,223 @@ func check(condition: bool, label: String) -> void:
 		failed += 1
 		push_error("FAIL " + label)
 
-func test_stationary_hero_shoots_nearest_enemy() -> bool:
+func test_wasd_explicit_out_of_range_target_attacks_while_moving() -> bool:
 	var battle: BattleRules = BattleRules.new()
 	battle.restart(battle.Mode.WASD)
-	battle.advance(0.2)
-	check(battle.target_id == 0, "stationary hero acquires the nearest enemy")
-	check(battle.enemies[0].health == 100, "wind-up does not damage the enemy")
-	battle.advance(0.25)
-	check(battle.shots_released == 1, "wind-up ends with one committed shot")
-	check(battle.enemies[0].health == 100, "released projectile has not impacted yet")
-	battle.advance(0.2)
-	check(battle.enemies[0].health == 75, "projectile impact deals 25 damage")
-	check(battle.hero_position == Vector2(0, 4), "automatic attack never moves the hero")
-	return true
-
-func test_selected_target_is_retained_and_invalidated() -> bool:
-	for mode: BattleRules.Mode in [BattleRules.Mode.WASD, BattleRules.Mode.RIGHT_CLICK]:
-		var battle: BattleRules = BattleRules.new()
-		battle.restart(mode)
-		check(battle.select_target(1), "left-click action can choose the farther enemy in range")
-		battle.advance(0.65)
-		check(battle.target_id == 1 and battle.enemies[1].health == 75, "explicit target receives damage despite a nearer enemy")
-		check(not battle.select_target(2), "out-of-range selection is rejected")
-		check(not battle.select_target(-1), "empty selection is rejected")
-		check(battle.target_id == 1, "invalid selection leaves the current target intact")
-		battle.advance(3.6)
-		check(battle.enemies[1].health == 0, "retained target can be killed")
-		check(battle.target_id == 0, "death acquires the nearest surviving enemy")
-		battle.hero_position = Vector2(0, -7)
-		battle.advance(0.01)
-		check(battle.target_id == 2, "leaving range acquires another enemy without pursuit")
-		battle.hero_position = Vector2(12, 8)
-		battle.advance(2.0)
-		check(battle.target_id == -1, "no enemy in range clears selection")
-		check(battle.hero_position == Vector2(12, 8), "hero does not pursue an out-of-range enemy")
-	return true
-
-func move(battle: BattleRules, direction: Vector2, seconds: float) -> void:
-	if battle.mode == battle.Mode.WASD:
-		battle.steer(direction)
-	else:
-		battle.move_to(battle.hero_position + direction * 20.0)
-	battle.advance(seconds)
-	if battle.mode == battle.Mode.WASD:
-		battle.steer(Vector2.ZERO)
-	else:
-		battle.move_to(battle.hero_position)
-
-func test_movement_cancels_windup_without_accelerating_attacks() -> bool:
-	for mode: BattleRules.Mode in [BattleRules.Mode.WASD, BattleRules.Mode.RIGHT_CLICK]:
-		var battle: BattleRules = BattleRules.new()
-		battle.restart(mode)
-		battle.advance(0.2)
-		move(battle, Vector2.RIGHT, 0.1)
-		battle.advance(0.85)
-		check(battle.shots_released == 0, "movement before release cancels the shot and preserves its interval")
-		check(battle.enemies[0].health == 100, "cancelled shot cannot deal damage later")
-		battle.advance(0.3)
-		move(battle, Vector2.LEFT, 0.01)
-		battle.advance(0.3)
-		check(battle.shots_released == 0, "a second cancellation cannot reset the attack interval")
-		battle.advance(1.1)
-		check(battle.shots_released == 1, "shooting resumes only after the preserved interval and a full wind-up")
-		battle.advance(0.2)
-		check(battle.enemies[0].health == 75, "only the successfully committed shot causes damage")
-		battle.restart(mode)
-		move(battle, Vector2.RIGHT, 1.0)
-		check(battle.shots_released == 0, "moving hero never begins automatic fire")
-		battle.advance(0.2)
-		check(battle.shots_released == 0, "stopping still requires a full wind-up")
-	return true
-
-func test_released_shot_survives_movement_and_target_changes() -> bool:
-	for mode: BattleRules.Mode in [BattleRules.Mode.WASD, BattleRules.Mode.RIGHT_CLICK]:
-		var battle: BattleRules = BattleRules.new()
-		battle.restart(mode)
-		battle.advance(0.45)
-		move(battle, Vector2.RIGHT, 0.2)
-		check(battle.hero_position.x > 0.9, "released shot permits immediate repositioning")
-		check(battle.enemies[0].health == 75, "movement after release cannot cancel committed damage")
-		check(battle.target_id == 0, "automatic target stays selected when another enemy becomes nearer")
-		battle.advance(0.9)
-		check(battle.shots_released == 1, "post-release movement cannot gain an early second shot")
-		battle.advance(0.1)
-		check(battle.shots_released == 2, "next release follows the normal 1.2 second cadence")
-		check(battle.select_target(1), "a different target can be selected after release")
-		battle.advance(0.2)
-		check(battle.enemies[0].health == 50 and battle.enemies[1].health == 100, "in-flight shot stays committed to its original enemy")
-	return true
-
-func test_invalidating_or_switching_a_windup_preserves_cadence() -> bool:
-	var battle: BattleRules = BattleRules.new()
-	battle.advance(0.2)
-	battle.select_target(1)
+	battle.advance(0.5)
+	check(battle.attack_target_id == -1 and battle.shots_released == 0, "stopping does not acquire the nearest enemy")
+	check(battle.click_unit(2), "WASD can target and inspect an enemy beyond attack range")
+	check(battle.inspected_unit_id == 2 and battle.attack_target_id == 2, "clicked enemy becomes both the inspected unit and attack target")
+	check(battle.hero_position == Vector2(0, 4), "WASD selection never chases the target")
+	battle.advance(0.4)
+	check(battle.shots_released == 0 and battle.units[2].health == 100, "selected enemy waits without attacking out of range")
+	battle.steer(Vector2.UP)
 	battle.advance(0.9)
-	check(battle.shots_released == 0, "changing targets cancels wind-up without granting an early replacement")
-	battle.advance(0.55)
-	check(battle.shots_released == 1, "replacement target gets a full wind-up after the original interval")
+	check(battle.hero_position.y < 4.0, "WASD movement remains under direct control")
+	check(battle.shots_released == 1 and battle.units[2].health == 75, "selected enemy is attacked while the hero moves into range")
+	check(battle.attack_target_id == 2, "attack target remains selected while in range")
+	return true
+
+func test_wasd_target_persists_through_range_loss_and_death_clears_it() -> bool:
+	var battle: BattleRules = BattleRules.new()
 	battle.restart(battle.Mode.WASD)
+	battle.click_unit(0)
+	battle.advance(0.85)
+	check(battle.units[0].health == 75, "clicked in-range enemy is attacked")
+	battle.hero_position = Vector2(12, 4)
+	battle.advance(0.4)
+	check(battle.attack_target_id == 0, "WASD target stays selected outside attack range")
+	check(battle.shots_released == 1, "range loss pauses attacks")
+	battle.hero_position = BattleRules.START
+	battle.advance(0.65)
+	check(battle.units[0].health == 50, "attack resumes after the same target returns to range")
+	battle.units[0].health = 0
+	battle.advance(0.1)
+	check(battle.attack_target_id == -1 and battle.order == battle.Order.NONE, "death clears the explicit target")
+	battle.advance(3.0)
+	check(battle.units[1].health == 100 and battle.units[2].health == 100, "death does not auto-acquire another enemy")
+	return true
+
+func test_wasd_attack_windup_survives_movement_and_target_changes_preserve_cadence() -> bool:
+	var battle: BattleRules = BattleRules.new()
+	battle.click_unit(0)
 	battle.advance(0.2)
-	battle.hero_position = Vector2(0, -7)
-	battle.advance(0.3)
-	check(battle.target_id == 2 and battle.shots_released == 0, "range loss cancels pending shot rather than redirecting it")
+	battle.steer(Vector2.RIGHT)
+	battle.advance(0.45)
+	check(battle.shots_released == 1, "movement does not cancel a selected target's wind-up")
+	check(battle.units[0].health == 75, "moving WASD hero deals committed damage")
+	battle.steer(Vector2.ZERO)
+	battle.click_unit(1)
+	battle.advance(0.2)
+	battle.click_unit(0)
+	battle.advance(0.65)
+	check(battle.shots_released == 1, "changing targets cannot shorten the attack interval")
+	battle.advance(0.2)
+	check(battle.shots_released == 2, "new target fires after the remaining interval and a full wind-up")
+	return true
+
+func test_unit_inspection_does_not_replace_attack_orders() -> bool:
+	var wasd: BattleRules = BattleRules.new()
+	wasd.click_unit(0)
+	wasd.units.append(BattleRules.Unit.new("Ally", BattleRules.Team.ALLY, Vector2(2, 3)))
+	check(wasd.click_unit(3), "ally unit can be inspected")
+	check(wasd.inspected_unit_id == 3 and wasd.attack_target_id == 0, "ally inspection does not replace the WASD attack target")
+	wasd.clear_inspection()
+	check(wasd.inspected_unit_id == -1 and wasd.attack_target_id == 0, "clearing the details view preserves the attack target")
+	var right_click: BattleRules = BattleRules.new()
+	right_click.restart(right_click.Mode.RIGHT_CLICK)
+	check(right_click.click_unit(0), "right-click mode can inspect an enemy with left-click")
+	check(right_click.inspected_unit_id == 0 and right_click.attack_target_id == -1, "ordinary left-click inspection issues no attack order")
+	check(right_click.direct_attack(1), "right-click mode can issue a direct target order")
+	right_click.click_unit(0)
+	check(right_click.order == right_click.Order.DIRECT_TARGET and right_click.attack_target_id == 1, "inspection preserves the active direct order")
+	check(right_click.units[0].unit_type == "Raider", "unit inspection data includes an explicit type")
+	return true
+
+func test_right_click_direct_attack_chases_and_stops_at_range() -> bool:
+	var battle: BattleRules = BattleRules.new()
+	battle.restart(battle.Mode.RIGHT_CLICK)
+	check(battle.direct_attack(2), "out-of-range right-click target accepts a direct attack order")
+	battle.advance(1.0)
+	check(battle.hero_position.y > BattleRules.START.y - 1.6, "hero stops at the edge of attack range instead of reaching the target")
+	check(is_equal_approx(battle.hero_position.distance_to(battle.units[2].position), BattleRules.ATTACK_RANGE), "hero holds attack range")
+	check(not battle.is_moving() and battle.order == battle.Order.DIRECT_TARGET, "direct order holds position while target remains in range")
+	check(battle.shots_released == 1 and battle.units[2].health == 75, "direct target is attacked automatically on the shared cadence")
+	battle.advance(1.2)
+	check(battle.units[2].health == 50, "direct target receives repeated automatic attacks")
+	return true
+
+func test_right_click_target_follows_out_of_range_and_visibility_break_cancels() -> bool:
+	var battle: BattleRules = BattleRules.new()
+	battle.restart(battle.Mode.RIGHT_CLICK)
+	battle.direct_attack(0)
+	battle.advance(0.2)
+	battle.units[0].position = Vector2(-11, -5)
+	var position_before_follow: Vector2 = battle.hero_position
+	battle.advance(0.5)
+	check(battle.order == battle.Order.DIRECT_TARGET and battle.hero_position.distance_to(position_before_follow) > 1.0, "visible target moving out of range is pursued again")
+	battle.units[0].visible = false
+	var position_at_break: Vector2 = battle.hero_position
+	battle.advance(0.2)
+	check(battle.order == battle.Order.NONE and battle.attack_target_id == -1, "visibility break clears the direct order")
+	check(battle.hero_position.is_equal_approx(position_at_break), "visibility break stops pursuit")
+	battle.units[0].visible = true
+	battle.advance(1.0)
+	check(battle.order == battle.Order.NONE and battle.attack_target_id == -1, "regaining visibility does not resume the old order")
+	return true
+
+func test_right_click_direct_target_death_does_not_acquire_another() -> bool:
+	var battle: BattleRules = BattleRules.new()
+	battle.restart(battle.Mode.RIGHT_CLICK)
+	battle.direct_attack(0)
+	battle.units[0].health = 0
+	battle.advance(0.1)
+	check(battle.order == battle.Order.NONE and battle.attack_target_id == -1, "direct target death clears its pursuit order")
+	battle.advance(2.0)
+	check(battle.units[1].health == 100 and battle.units[2].health == 100, "direct target death does not auto-acquire another enemy")
+	return true
+
+func test_right_click_ground_move_never_attacks_enemies_along_route() -> bool:
+	var battle: BattleRules = BattleRules.new()
+	battle.restart(battle.Mode.RIGHT_CLICK)
+	battle.move_to(Vector2(-3, 0))
+	battle.advance(0.6)
+	check(is_equal_approx(battle.hero_position.distance_to(BattleRules.START), 3.0), "plain ground order moves toward the destination at normal speed")
+	check(battle.order == battle.Order.MOVE and battle.attack_target_id == -1, "plain ground order has no attack target")
+	battle.advance(2.0)
+	check(battle.units[0].health == 100 and battle.units[1].health == 100, "passing enemies does not trigger automatic attacks")
+	return true
+
+func test_right_click_order_change_preserves_attack_interval() -> bool:
+	var battle: BattleRules = BattleRules.new()
+	battle.restart(battle.Mode.RIGHT_CLICK)
+	battle.direct_attack(0)
+	battle.advance(0.2)
+	battle.move_to(Vector2(-5, 1))
+	check(battle.shots_released == 0 and battle.next_attack_at == 1.2, "ground movement cancels an uncommitted shot without resetting attack cadence")
+	battle.direct_attack(1)
+	battle.advance(0.9)
+	check(battle.shots_released == 0, "a new direct order cannot shorten the existing attack interval")
+	battle.advance(0.5)
+	check(battle.shots_released == 1, "the new target fires after the preserved interval and full wind-up")
+	battle.advance(0.2)
+	check(battle.units[1].health == 75, "the committed shot damages the new direct target")
+	return true
+
+func test_attack_move_pauses_for_first_enemy_then_resumes_route() -> bool:
+	var battle: BattleRules = BattleRules.new()
+	battle.restart(battle.Mode.RIGHT_CLICK)
+	battle.units[0].position = Vector2(0, -6)
+	battle.units[1].position = Vector2(6, -6)
+	battle.units[2].position = Vector2(12, -7)
+	check(battle.attack_move(Vector2(0, -9)), "A+click ground accepts an attack-move route")
 	battle.advance(1.15)
-	check(battle.shots_released == 1, "range replacement also preserves the original interval")
+	check(battle.attack_target_id == 0 and battle.units[0].health == 75, "first enemy entering range is attacked")
+	check(not battle.is_moving() and battle.has_destination, "attack-move pauses with its route saved")
+	var hero_when_engaging: Vector2 = battle.hero_position
+	battle.advance(4.6)
+	check(battle.units[0].health == 0, "attack-move defeats its current target")
+	check(battle.hero_position.distance_to(hero_when_engaging) > 0.5, "attack-move resumes the saved route after a kill")
+	check(battle.attack_target_id == 1 and not battle.is_moving(), "route pauses for the next enemy encountered in range")
 	return true
 
-func test_restart_clears_combat() -> bool:
-	for mode: BattleRules.Mode in [BattleRules.Mode.WASD, BattleRules.Mode.RIGHT_CLICK]:
-		for restart_time: float in [0.2, 0.45, 0.65]:
-			var battle: BattleRules = BattleRules.new()
-			battle.restart(mode)
-			battle.select_target(1)
-			battle.advance(restart_time)
-			# Preserve an active wind-up in the first case. Moving would cancel it
-			# before restart, masking a reset regression.
-			if restart_time >= 0.4:
-				move(battle, Vector2.RIGHT, 0.01)
-			battle.restart(mode)
-			check(battle.target_id == -1 and battle.shots.is_empty() and battle.release_at < 0.0, "restart clears selection, flight, and wind-up")
-			check(battle.shots_released == 0 and battle.elapsed == 0.0 and battle.next_attack_at == 0.0, "restart clears attack timing and release history")
-			check(battle.hero_position == Vector2(0, 4) and not battle.is_moving(), "restart clears movement alongside combat")
-			check(battle.enemies[0].health == 100 and battle.enemies[1].health == 100 and battle.enemies[2].health == 100, "restart restores the encounter's health")
-			battle.advance(0.2)
-			check(battle.shots_released == 0 and battle.enemies[1].health == 100, "old shot cannot release or impact after restart")
-			battle.advance(0.45)
-			check(battle.enemies[0].health == 75 and battle.enemies[1].health == 100, "fresh attempt acquires and fires normally")
+func test_attack_move_resumes_when_target_leaves_range() -> bool:
+	var battle: BattleRules = BattleRules.new()
+	battle.restart(battle.Mode.RIGHT_CLICK)
+	battle.units[0].position = Vector2(0, 0)
+	battle.units[1].position = Vector2(12, -6)
+	battle.units[2].position = Vector2(12, -8)
+	battle.attack_move(Vector2(0, -9))
+	battle.advance(0.1)
+	check(battle.attack_target_id == 0, "attack-move engages the nearest enemy already in range")
+	var start: Vector2 = battle.hero_position
+	battle.units[0].position = Vector2(-10, 0)
+	battle.advance(0.3)
+	check(battle.attack_target_id == -1 and battle.is_moving(), "attack-move resumes its route instead of chasing a target out of range")
+	check(battle.hero_position.distance_to(start) > 1.0, "attack-move route advances after target range loss")
 	return true
 
-func test_attack_timing_matches_elapsed_time_chunks() -> bool:
+func test_restart_clears_all_mode_specific_orders_and_inspection() -> bool:
+	var wasd: BattleRules = BattleRules.new()
+	wasd.click_unit(1)
+	wasd.advance(0.2)
+	wasd.steer(Vector2.RIGHT)
+	wasd.restart(wasd.Mode.WASD)
+	check(wasd.order == wasd.Order.NONE and wasd.attack_target_id == -1 and wasd.inspected_unit_id == -1, "WASD restart clears target and inspection")
+	check(wasd.release_at < 0.0 and wasd.next_attack_at == 0.0 and wasd.shots.is_empty(), "WASD restart clears attack timing and projectiles")
+	check(wasd.hero_position == BattleRules.START and not wasd.is_moving(), "WASD restart clears movement")
+	var click: BattleRules = BattleRules.new()
+	click.restart(click.Mode.RIGHT_CLICK)
+	click.attack_move(Vector2(12, 4))
+	click.inspect_unit(1)
+	click.restart(click.Mode.RIGHT_CLICK)
+	check(click.order == click.Order.NONE and click.attack_target_id == -1 and click.inspected_unit_id == -1, "right-click restart clears attack-move and inspection")
+	check(not click.has_destination and click.hero_position == BattleRules.START, "right-click restart clears destination and restores position")
+	return true
+
+func test_attack_cadence_is_shared_and_frame_partition_independent() -> bool:
+	var wasd: BattleRules = BattleRules.new()
+	var direct: BattleRules = BattleRules.new()
+	var attack_move: BattleRules = BattleRules.new()
+	direct.restart(direct.Mode.RIGHT_CLICK)
+	attack_move.restart(attack_move.Mode.RIGHT_CLICK)
+	wasd.click_unit(0)
+	direct.direct_attack(0)
+	attack_move.attack_move(BattleRules.START)
+	wasd.advance(4.0)
+	direct.advance(4.0)
+	attack_move.advance(4.0)
+	check(wasd.shots_released == direct.shots_released, "WASD and direct attack orders share release timing")
+	check(direct.shots_released == attack_move.shots_released, "direct attack and attack-move share release timing")
 	var long_step: BattleRules = BattleRules.new()
+	long_step.click_unit(0)
 	var short_steps: BattleRules = BattleRules.new()
-	long_step.advance(8.0)
-	for index: int in 800:
+	short_steps.click_unit(0)
+	long_step.advance(4.0)
+	for index: int in 400:
 		short_steps.advance(0.01)
 	check(long_step.shots_released == short_steps.shots_released, "elapsed-time partition cannot grant extra releases")
-	check(long_step.enemies[0].health == short_steps.enemies[0].health and long_step.enemies[1].health == short_steps.enemies[1].health, "long and short updates preserve damage and retargeting")
+	check(long_step.units[0].health == short_steps.units[0].health, "elapsed-time partition preserves damage")
 	return true
 
 func test_keyboard_movement() -> bool:

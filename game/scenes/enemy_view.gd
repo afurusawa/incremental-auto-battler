@@ -1,5 +1,5 @@
 extends Node3D
-## Presentation only; damage, selection, and timing come from Battle.
+## Presentation only; health, orders, and timing come from Battle.
 
 const BattleRules = preload("res://battle/battle.gd")
 
@@ -7,13 +7,12 @@ var body: MeshInstance3D
 var material: StandardMaterial3D
 var health_bar: MeshInstance3D
 var label: Label3D
-var selection: MeshInstance3D
-var letter: String
+var target_ring: MeshInstance3D
+var inspection_ring: MeshInstance3D
 var previous_health: int = 100
 var hit_until: float = 0.0
 
-func _init(enemy_letter: String) -> void:
-	letter = enemy_letter
+func _init() -> void:
 	material = StandardMaterial3D.new()
 	material.albedo_color = Color(0.9, 0.22, 0.18)
 	var capsule := CapsuleMesh.new()
@@ -33,10 +32,8 @@ func _init(enemy_letter: String) -> void:
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.outline_size = 10
 	add_child(label)
-	var ring := TorusMesh.new()
-	ring.inner_radius = 0.66
-	ring.outer_radius = 0.77
-	selection = _mesh(ring, _flat(Color(1, 0.7, 0.1)), Vector3(0, 0.04, 0))
+	target_ring = _ring(_flat(Color(1, 0.7, 0.1)), 0.66, 0.77)
+	inspection_ring = _ring(_flat(Color(0.15, 0.45, 1)), 0.82, 0.9)
 
 func _flat(color: Color) -> StandardMaterial3D:
 	var result := StandardMaterial3D.new()
@@ -52,28 +49,37 @@ func _mesh(shape: Mesh, tint: StandardMaterial3D, point: Vector3) -> MeshInstanc
 	add_child(result)
 	return result
 
-func present(enemy: BattleRules.Enemy, selected: bool, elapsed: float) -> void:
-	position = Vector3(enemy.position.x, 0, enemy.position.y)
-	if enemy.health < previous_health:
+func _ring(tint: StandardMaterial3D, inner: float, outer: float) -> MeshInstance3D:
+	var ring := TorusMesh.new()
+	ring.inner_radius = inner
+	ring.outer_radius = outer
+	return _mesh(ring, tint, Vector3(0, 0.04, 0))
+
+func present(unit: BattleRules.Unit, targeted: bool, inspected: bool, elapsed: float) -> void:
+	visible = unit.visible
+	position = Vector3(unit.position.x, 0, unit.position.y)
+	if unit.health < previous_health:
 		hit_until = elapsed + 0.25
-	elif enemy.health > previous_health or elapsed == 0.0:
+	elif unit.health > previous_health or elapsed == 0.0:
 		hit_until = 0.0
-	previous_health = enemy.health
-	var alive: bool = enemy.health > 0
+	previous_health = unit.health
+	var alive: bool = unit.health > 0
 	body.scale.y = 1.0 if alive else 0.15
 	body.position.y = 0.8 if alive else 0.12
 	material.albedo_color = Color.WHITE if elapsed < hit_until else Color(0.9, 0.22, 0.18)
 	if not alive:
 		material.albedo_color = Color(0.23, 0.18, 0.18)
 	health_bar.visible = alive
-	health_bar.scale.x = maxf(0.001, enemy.health / 100.0)
-	health_bar.position.x = -0.8 * (1.0 - enemy.health / 100.0)
-	label.text = "%s   %d/100" % [letter, enemy.health] if alive else "%s   defeated" % letter
-	selection.visible = selected and alive
+	var health_fraction: float = float(unit.health) / float(unit.max_health)
+	health_bar.scale.x = maxf(0.001, health_fraction)
+	health_bar.position.x = -0.8 * (1.0 - health_fraction)
+	label.text = "%s  %d/%d" % [unit.display_name, unit.health, unit.max_health]
+	target_ring.visible = targeted and alive
+	inspection_ring.visible = inspected and alive and not targeted
 
 func contains_pointer(pointer: Vector2, camera: Camera3D) -> bool:
 	var top: Vector2 = camera.unproject_position(global_position + Vector3(0, 1.8, 0))
 	var bottom: Vector2 = camera.unproject_position(global_position)
 	var side: Vector2 = camera.unproject_position(global_position + Vector3(0.65, 0, 0))
 	var radius: float = absf(side.x - bottom.x)
-	return Rect2(Vector2(bottom.x - radius, top.y), Vector2(radius * 2.0, bottom.y - top.y)).has_point(pointer)
+	return visible and Rect2(Vector2(bottom.x - radius, top.y), Vector2(radius * 2.0, bottom.y - top.y)).has_point(pointer)

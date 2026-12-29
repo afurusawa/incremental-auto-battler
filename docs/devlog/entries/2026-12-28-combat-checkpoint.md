@@ -1,45 +1,43 @@
-# When is it safe to move after a shot?
+# How should each control mode issue attacks?
 
-> Recorded from the request to implement issue #3, the approved first-playable specification, and automated and rendered verification on 2026-12-28. Intent beyond the explicit request is labelled as inference.
+> Reconstructed from the user's issue request, later control clarifications, and the automated and rendered checks completed on 2026-12-28. No human playtest has been done.
 
 ## The question
 
-Can the hero attack, then move between shots, in a way the player can read and repeat? That matters because the army will eventually fight on its own. Moving the hero should give the player something useful to do during that fight.
+How can the hero attack without forcing the player to stop moving and fire in little steps? That matters because the player needs to steer and make combat choices while the rest of the army will eventually fight on its own.
 
-You asked to implement [Shoot enemies and stutter step](https://github.com/afurusawa/incremental-auto-battler/issues/3). The approved [first-playable specification](https://github.com/afurusawa/incremental-auto-battler/issues/1) already chose the important behavior: stop to begin a basic attack, cancel it by moving before release, and permit movement after release without accelerating the next attack. **Stutter stepping** means alternating those attacks and movement.
+You first asked for [Shoot enemies and stutter step](https://github.com/afurusawa/incremental-auto-battler/issues/3), but then asked to change the control style completely. You clarified that WASD should let you left-click a unit to inspect it and select it as the attack target, with the hero attacking whenever it is in range, even while moving. Right-click should use familiar RTS commands: left-click inspects, right-clicking an enemy follows and attacks, right-clicking ground moves without attacking along the route, and A plus a left-click gives an attack order. The title and behavior of issue #3 were updated to [Attack and move in both control modes](https://github.com/afurusawa/incremental-auto-battler/issues/3), and the parent [first-playable specification](https://github.com/afurusawa/incremental-auto-battler/issues/1) was updated too.
 
-My inference is that the shared timing is meant to make the WASD and right-click comparison useful: each style should face the same combat decisions. You have not selected a permanent control scheme or judged this checkpoint's feel.
+## The chosen controls
 
-## Making commitment visible
+In WASD mode, stopping does not choose a nearby enemy. Left-clicking a visible enemy inspects it and sets it as the hero's attack target, even when it is too far away to attack. The target stays selected through range loss until it dies or the player chooses another enemy. The hero attacks it while moving whenever it is in range, but does not chase it. An ally can be inspected without replacing the attack target. Clicking empty ground clears the details panel while leaving the attack target alone. Right-click has no command in this mode, and A still moves left.
 
-The hero now fights three stationary red enemies on the existing open ground. Stopping selects the nearest living enemy within 7.5 metres. Left-click can choose another in-range enemy; a gold ring marks the retained target. An enemy dying or leaving range invalidates that selection. The hero never walks after a target automatically.
+In Right-click mode, left-clicking a visible unit only opens its details. Right-clicking an enemy gives a **direct attack order**: the hero follows the enemy, stops at attack range, and attacks automatically. It follows again if the enemy moves outside range while still gameplay-visible. Death or a visibility break cancels the order and stops the hero. The order does not resume if visibility returns. Being off-screen by itself does not break visibility. Fog, invisibility, terrain obstruction, and disjoint abilities do not exist in this encounter; they can report visibility breaks once implemented.
 
-The prototype uses a 0.4-second **wind-up**, the preparation before the shot releases. A gold flash and SHOT RELEASED text mark commitment, followed by a travelling projectile. Impact deals 25 damage, reduces the labelled health bar, and briefly flashes the enemy white. These numbers are tunable prototype values within the approved scope.
+Right-clicking ground gives a plain movement order. The hero does not attack units it passes. Pressing A arms one left-click. Clicking ground gives an **attack-move** order, which follows the route, stops to attack the nearest visible enemy in range, and resumes after that enemy dies or leaves range. Clicking an enemy gives a direct attack order. Escape cancels an armed A command; right-click cancels it and performs the right-click command.
 
-![A gold flash and release text mark a committed shot against selected enemy B in WASD mode.](../images/2026-12-28-shot-release.png)
+The minimum unit details are name, type, team, and current/max health. A gold ring shows the attack target; a blue ring shows an inspected unit when it is not already the target. The inspector keeps selection useful even when the enemy is not in attack range.
 
-Moving before release cancels the shot, but its 1.2-second attack interval still runs from the original attack start. This keeps repeated cancellation from producing extra shots. Moving after release leaves that projectile committed to its original enemy, even if the player selects a different target.
+Both modes use the same 7.5 metre range, 0.4-second wind-up, 1.2-second minimum attack interval, and 25 damage. Moving or changing orders cannot shorten the interval. WASD movement does not cancel a selected target's wind-up. A committed attack shows a gold release flash and a travelling projectile.
 
-![After the WASD step, the hero has moved right and B has taken 25 damage; nearer enemy A remains unharmed.](../images/2026-12-28-wasd-stutter-step.png)
+When Q/E abilities are added, ability preview and A attack-move will be mutually exclusive. The newest click-command mode replaces the other without spending a cooldown.
 
-![The equivalent right-click step also leaves B at 75/100 while the hero repositions during recovery.](../images/2026-12-28-click-stutter-step.png)
+![In WASD mode, Enemy C is selected beyond range while the unit inspector shows its type, team, and health.](../images/2026-12-28-wasd-target-while-moving.png)
 
-Restart restores the hero, all enemy health, and the initial positions. It also clears movement orders, target selection, wind-up, projectiles, and attack timers. A fresh attempt can immediately start acquiring its own target again.
+![In Right-click mode, left-clicking Enemy B shows details and the blue inspection ring without issuing an attack order.](../images/2026-12-28-right-click-inspection.png)
+
+![A plus a ground click arms attack-move; the hero then attacks the nearest enemy in range.](../images/2026-12-28-attack-move.png)
 
 ## What the checks establish
 
-The playable scene and automated scenarios use the same battle rules. The scenarios apply player actions and elapsed time, then check the resulting battle state. Test-first cycles recorded failures before implementing automatic shooting, explicit selection, and movement cancellation. The suite currently passes 112 checks covering movement, selection, retention, target death and range loss, no automatic pursuit, committed damage, attack cadence, and combat restart in both modes. A deliberate failure also confirms that a broken scenario returns a failing exit status.
+The playable scene and automated scenarios use the same battle rules. `python3 scripts/test_game.py` passed its fresh launch and import checks, all 63 battle-rule assertions, HUD layout checks at three sizes, and a scene smoke run. Those assertions cover idle behavior, mode-specific inspection and targeting, WASD attacks while moving, direct pursuit and cancellation, ordinary movement without attacks, attack-move pause/resume, shared cadence, and restart.
 
-The Windows interaction helper passed a combined movement, restart, and combat journey. It used real keyboard and mouse input, captured 57 screenshots, and observed selection rings, the gold release flash, movement, and health-bar changes in both modes. The original images, action records, clean engine log, and process-cleanup result remain under `.scratch/verify-game/20261229T014649231197Z/`. Its UTC directory date is the next day; the local session date is December 28.
+The native Windows verifier used real keyboard and mouse input and passed 53 rendered interactions. It observed movement in all WASD directions, mode selection, restart, no idle auto-targeting, a WASD target attack while moving, right-click inspection and pursuit, movement without attacks, attack-move, direct A-click targeting, Escape cancellation, right-click override, visible release flashes, and health loss. It saved screenshots, actions, and a clean engine log under `.scratch/verify-game/20261229T075416563562Z/` and closed its own process. Two partial attempts stopped safely after the game window lost focus and preserved their evidence separately.
 
-Inspection of early screenshots showed that the health text was too small, so it was enlarged before the passing run. The flash also covered part of the cyan hero, which made a centroid-based pixel measurement falsely report movement. The helper now measures the lower body. Early focus failures and this failed measurement remain in the scratch evidence; the passing run closed its owned game process and preserved the images.
-
-Headless checks also covered a fresh project launch, script compilation, and HUD layout at three window sizes. Repository setup and local toolchain checks passed separately. Those results establish working rules and input paths, not a preference between movement styles. Human playtesting has not been performed, and performance has not been measured. Troop waves, bases, and active abilities remain later checkpoints.
-
-Two independent reviews checked repository standards and the issue requirements. They found a duplicated verification helper and a gap in the restart test: moving before restart had already cancelled its pending wind-up. Both were corrected. An isolated scratch copy with the wind-up reset deliberately removed now fails that scenario, proving the corrected test catches the regression. The production rules still pass all 112 checks. A second complete rendered run also passed, preserving 58 screenshots under `.scratch/verify-game/20261229T015125080038Z/` and closing its owned process.
+Headless scenarios and rendered input prove that the implemented rules and controls behave as specified. They do not determine whether either mode feels comfortable. Human playtesting has not been performed, and performance has not been measured. Full lane battles, fog of war, terrain visibility, invisibility, and Q/E ability behavior remain outside this checkpoint.
 
 ## Notes to fill in
 
-- Does the gold flash make the safe movement moment clear without reading the text?
-- Does the cancelled-shot delay feel understandable, or does it seem unresponsive?
-- Which movement style makes short steps between shots easier, and what would need refinement before comparing them fairly?
+- Does left-clicking an out-of-range enemy feel useful for both inspection and choosing a future target?
+- Does right-click pursuit stop at a comfortable distance from the enemy?
+- Is the A attack-move command easy to remember and cancel?

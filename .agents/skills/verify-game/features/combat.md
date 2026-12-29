@@ -1,39 +1,38 @@
-# Basic attacks and stutter stepping
+# Targeting, inspection, and attack orders
 
-Stop to fire automatic ranged attacks. Left-click a red enemy to choose it. Move after the gold release flash to reposition while the next attack is recovering. Alternating attacks and movement is stutter stepping.
+The hero has the same 7.5 metre attack range, 0.4-second wind-up, 1.2-second minimum interval, and 25 damage in both movement modes. A committed release flashes gold and sends a visible projectile. A gold ring marks the current attack target; a blue ring marks a unit inspected without targeting it.
 
 ## Sub-features
 
-- `combat-auto`: stationary hero acquires the nearest living enemy within 7.5 metres; movement never automatically pursues it.
-- `combat-select`: left-click chooses an in-range enemy, retained until death or range loss.
-- `combat-cancel`: movement before the 0.4-second wind-up ends cancels that shot.
-- `combat-release`: gold muzzle flash, projectile, and release text distinguish commitment from later damage.
-- `combat-step`: movement after release preserves committed damage and the 1.2-second attack interval.
-- `combat-health`: labelled health bars and a white hit flash show 25 damage per impact.
-- `combat-reset`: restart restores all three enemies and clears combat and movement state.
+- `combat-no-autotarget`: stopping does not acquire an enemy in either mode.
+- `combat-wasd-target`: left-clicking a visible enemy inspects and targets it at any distance; the hero attacks in range while moving and never chases.
+- `combat-inspect`: left-clicking a visible unit shows its name, type, team, and current/max health. In right-click mode this does not issue an attack order.
+- `combat-direct-order`: right-clicking an enemy makes the hero pursue it, stop in range, and attack. Death or a visibility break cancels the order.
+- `combat-ground-move`: right-clicking ground moves to the point without attacking enemies along the route.
+- `combat-attack-move`: A then left-clicking ground pauses the route to fight the nearest visible enemy in range and resumes after death or range loss.
+- `combat-a-click-enemy`: A then left-clicking an enemy issues a direct attack order.
+- `combat-cadence`: moving or changing orders cannot shorten the 1.2-second interval; WASD movement does not cancel wind-up.
+- `combat-restart`: restart restores health and clears targets, inspection, pending shots, orders, and timing.
 
 ## How to get to it (user POV)
 
-Choose either mode and Start. A is the nearest enemy, B is farther but in range, and C initially sits outside range. Left-click B's capsule to override the automatic choice. In WASD mode, release keys to stop. In Right-click mode, reach a short destination to stop. The gold ring under an enemy marks the current target. Neither left-click selection nor losing a target issues movement.
+Start an attempt in WASD or Right-click mode. Stop and wait: no enemy should be acquired. In WASD mode, left-click out-of-range Enemy C, inspect its details, and move toward it until the hero attacks while still moving. In Right-click mode, left-click Enemy B to inspect only, right-click Enemy C to pursue it, and right-click ground to move. Press A and click ground to attack-move; press A and click an enemy for a direct order. Escape cancels an armed A command. Restart should clear the current order and restore all enemy health.
 
 ## Driving it with Windows native input
 
-Run `python3 .agents/skills/verify-game/scripts/verify_game.py` from the repository root. After the movement journey, the helper repeats these actions in WASD and Right-click mode. Coordinates refer to its owned 1152x720 window.
+Preconditions: the owned game window is foreground, has a 1152x720 client area, and shows READY. Run `python3 .agents/skills/verify-game/scripts/verify_game.py` for the complete recipe.
 
-1. Select the mode with 1 or 2, then briefly press R. `18-combat-<mode>-reset.png` shows full health, the starting hero, and fresh wind-up against A.
-2. During that wind-up, briefly hold D (WASD), or right-click nearby ground at 600,447 (Right-click). `*-cancel.png` shows displacement with A still at full health. Exact cancellation and preserved cadence are proved separately by the shared-rule scenarios.
-3. Restart and left-click B at 656,325. `*-select-b.png` shows B's gold ring despite A being closer.
-4. Watch `*-release-*.png` until a gold flash appears above the hero. That frame shows SHOT RELEASED, Target B, and Shots 1. The helper requires visible release pixels within 2.5 seconds.
-5. Immediately hold D briefly or right-click at 603,447. `*-step-after-release.png` shows the hero displaced and B at 75/100, while A remains at 100/100.
-6. Press R. `*-restart.png` restores the hero and B's full health. A can already be selected again by the fresh automatic attack.
+- Wait after restart in both modes. Health bars stay full and no target ring appears.
+- WASD: click Enemy C at `(576, 252)`, move with W, and observe the target ring stay on C and its health decrease. Click empty ground at `(800, 320)` and check that the target remains.
+- Right-click inspection: left-click Enemy B at `(656, 325)`. Its blue inspection ring appears and no gold attack-target ring appears.
+- Direct pursuit: right-click Enemy C at `(576, 252)`. The hero moves toward it, stops at range, releases a shot, and damages it.
+- Plain move: restart, right-click ground at `(410, 315)`, and observe the hero pass near Enemy A without changing its health.
+- Attack-move: press A, then left-click ground at `(800, 205)`. The route engages the nearest enemy already in range. Press A and click Enemy B to give a direct order.
+- Cancel: press A, then Escape. The armed command clears and the active target remains. Press A again, then right-click ground; the armed command clears and the hero follows the new movement order.
+- Restart: press R. Health and hero position return to their initial values and old orders do not resume.
 
-Inspect the actual PNGs, including the release frame in each mode. `actions.json` records hero position, muzzle gold pixels, target-ring gold pixels, and green health-bar pixels. These observations come from screen capture; the helper never reads or changes battle state. Frame counts vary with capture speed.
+## Gotchas
 
-## Limits and gotchas
-
-- Clicking empty ground, a dead enemy, or an out-of-range enemy leaves the valid target unchanged. There is no automatic pursuit.
-- Cancelling a wind-up consumes its existing attack interval. Repeated clicks or movement cannot gain an earlier shot.
-- A committed projectile keeps its original target even if movement or selection changes afterward.
-- The release flash can cover the cyan head. Movement measurements use the lower body so the flash cannot look like displacement.
-- Pixel measurements require the mapped camera and window size. Recheck coordinates from fresh images after presentation changes.
-- `python3 scripts/test_game.py` exercises the shared rules for death, range invalidation, cadence, retargeting during wind-up or flight, and reset. Rendered pixels do not independently prove exact timing. Human playtesting must judge comfort and readability during real play.
+- Right-click enemy pursuit ends on death or a gameplay visibility break. Camera-edge/off-screen position by itself is not a visibility break; the current encounter has no fog, invisibility, or terrain visibility rules.
+- Attack-move resumes its saved route after the active enemy dies or leaves range. Ordinary right-click movement never attacks passing enemies.
+- Pixel checks measure hero movement, health bars, release flash, and target rings. Inspect the screenshots for readable unit details and control instructions.

@@ -8,6 +8,7 @@ var battle: BattleRules = BattleRules.new()
 var chosen_mode: BattleRules.Mode = BattleRules.Mode.WASD
 var running: bool = false
 var attempt: int = 0
+var attack_move_armed: bool = false
 var enemies: Array[EnemyView] = []
 var release_until: float = 0.0
 var observed_releases: int = 0
@@ -23,6 +24,7 @@ var projectile: MeshInstance3D
 @onready var status: Label = %Status
 @onready var hint: Label = %Hint
 @onready var combat: Label = %Combat
+@onready var inspector: Label = %Details
 
 func _ready() -> void:
 	camera.look_at(Vector3.ZERO)
@@ -34,7 +36,7 @@ func _ready() -> void:
 	_choose(BattleRules.Mode.WASD)
 	start.grab_focus()
 	_present()
-	print("Movement ready: choose WASD or Right-click, then Start.")
+	print("Combat ready: choose WASD or Right-click, then Start.")
 
 func _choose(mode: BattleRules.Mode) -> void:
 	chosen_mode = mode
@@ -44,6 +46,7 @@ func _choose(mode: BattleRules.Mode) -> void:
 
 func _restart() -> void:
 	battle.restart(chosen_mode)
+	attack_move_armed = false
 	release_until = 0.0
 	observed_releases = 0
 	running = true
@@ -60,6 +63,12 @@ func _input(event: InputEvent) -> void:
 		_choose(BattleRules.Mode.RIGHT_CLICK)
 	elif event.is_action_pressed("restart_attempt") or event.is_action_pressed("start_attempt"):
 		_restart()
+	elif running and battle.mode == BattleRules.Mode.RIGHT_CLICK and event.is_action_pressed("attack_move"):
+		attack_move_armed = true
+		_update_combat_message()
+	elif attack_move_armed and event.is_action_pressed("cancel_command"):
+		attack_move_armed = false
+		_update_combat_message()
 	else:
 		return
 	get_viewport().set_input_as_handled()
@@ -85,19 +94,56 @@ func _add_grid() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not running or not event is InputEventMouseButton or not event.pressed:
 		return
-	if event.button_index == MOUSE_BUTTON_LEFT:
-		for index: int in enemies.size():
-			if battle.enemies[index].health > 0 and enemies[index].contains_pointer(event.position, camera):
-				battle.select_target(index)
-				get_viewport().set_input_as_handled()
-				return
-	elif event.button_index == MOUSE_BUTTON_RIGHT and battle.mode == BattleRules.Mode.RIGHT_CLICK:
-		var origin: Vector3 = camera.project_ray_origin(event.position)
-		var direction: Vector3 = camera.project_ray_normal(event.position)
-		var point: Variant = Plane(Vector3.UP, 0.0).intersects_ray(origin, direction)
-		if point != null and absf(point.x) <= 14.0 and absf(point.z) <= 10.0:
+	var mouse := event as InputEventMouseButton
+	if mouse.button_index == MOUSE_BUTTON_LEFT:
+		_handle_left_click(mouse.position)
+		get_viewport().set_input_as_handled()
+	elif mouse.button_index == MOUSE_BUTTON_RIGHT and battle.mode == BattleRules.Mode.RIGHT_CLICK:
+		_handle_right_click(mouse.position)
+		get_viewport().set_input_as_handled()
+
+func _handle_left_click(screen_point: Vector2) -> void:
+	var unit_id: int = _unit_at(screen_point)
+	var point: Variant = _ground_point(screen_point) if unit_id < 0 else null
+	if attack_move_armed:
+		attack_move_armed = false
+		if unit_id >= 0:
+			if not battle.direct_attack(unit_id):
+				battle.click_unit(unit_id)
+		elif point != null:
+			battle.attack_move(Vector2(point.x, point.z))
+		else:
+			battle.clear_inspection()
+	elif unit_id >= 0:
+		battle.click_unit(unit_id)
+	else:
+		battle.clear_inspection()
+	_present()
+
+func _handle_right_click(screen_point: Vector2) -> void:
+	attack_move_armed = false
+	var unit_id: int = _unit_at(screen_point)
+	if unit_id >= 0:
+		battle.direct_attack(unit_id)
+	else:
+		var point: Variant = _ground_point(screen_point)
+		if point != null:
 			battle.move_to(Vector2(point.x, point.z))
-			get_viewport().set_input_as_handled()
+	_present()
+
+func _unit_at(screen_point: Vector2) -> int:
+	for index: int in enemies.size():
+		if battle.units[index].visible and enemies[index].contains_pointer(screen_point, camera):
+			return index
+	return -1
+
+func _ground_point(screen_point: Vector2) -> Variant:
+	var ray_origin: Vector3 = camera.project_ray_origin(screen_point)
+	var ray_direction: Vector3 = camera.project_ray_normal(screen_point)
+	var point: Variant = Plane(Vector3.UP, 0.0).intersects_ray(ray_origin, ray_direction)
+	if point == null or absf(point.x) > 14.0 or absf(point.z) > 10.0:
+		return null
+	return point
 
 func _physics_process(delta: float) -> void:
 	if running:
@@ -110,7 +156,12 @@ func _present() -> void:
 	destination.visible = running and battle.has_destination
 	destination.position = Vector3(battle.destination.x, 0.03, battle.destination.y)
 	for index: int in enemies.size():
-		enemies[index].present(battle.enemies[index], running and battle.target_id == index, battle.elapsed)
+		enemies[index].present(
+			battle.units[index],
+			running and battle.attack_target_id == index,
+			battle.inspected_unit_id == index,
+			battle.elapsed,
+		)
 	if battle.shots_released > observed_releases:
 		release_until = battle.elapsed + 0.25
 	observed_releases = battle.shots_released
@@ -122,23 +173,57 @@ func _present() -> void:
 		var progress: float = 1.0 - (shot.impact_at - battle.elapsed) / BattleRules.FLIGHT_TIME
 		var point: Vector2 = shot.origin.lerp(shot.destination, clampf(progress, 0.0, 1.0))
 		projectile.position = Vector3(point.x, 1.1, point.y)
-	var target: String = "—" if battle.target_id == -1 else String.chr(65 + battle.target_id)
+	_update_inspector()
+	_update_combat_message()
+
+func _update_inspector() -> void:
+	var unit_id: int = battle.inspected_unit_id
+	if unit_id < 0 or unit_id >= battle.units.size():
+		inspector.text = "UNIT DETAILS\nLeft-click a visible unit"
+		return
+	var unit: BattleRules.Unit = battle.units[unit_id]
+	var side: String = "ENEMY" if unit.team == BattleRules.Team.ENEMY else "ALLY"
+	inspector.text = "%s\n%s  /  %s\nHEALTH  %d / %d" % [unit.display_name, side, unit.unit_type, unit.health, unit.max_health]
+
+func _update_combat_message() -> void:
 	if not running:
-		combat.text = "STOP to fire  /  LEFT-CLICK a red enemy to choose your target"
-	elif battle.elapsed < release_until:
-		combat.text = "SHOT RELEASED  /  Move now!  /  Target %s  /  Shots %d" % [target, battle.shots_released]
-	elif battle.is_moving():
-		combat.text = "MOVING  /  Automatic fire paused  /  Target %s  /  Shots %d" % [target, battle.shots_released]
+		combat.text = "Choose a mode and Start. Both modes share the encounter and attack timing."
+		return
+	if attack_move_armed:
+		combat.text = "ATTACK-MOVE ARMED  /  Left-click ground or enemy  /  Esc cancels"
+		return
+	var target: String = "none"
+	if battle.attack_target_id >= 0 and battle.attack_target_id < battle.units.size():
+		target = battle.units[battle.attack_target_id].display_name
+	if battle.order == BattleRules.Order.MOVE:
+		combat.text = "MOVING  /  Plain right-click orders do not attack  /  Target %s" % target
+		return
+	if battle.order == BattleRules.Order.ATTACK_MOVE and battle.attack_target_id < 0:
+		combat.text = "ATTACK-MOVE  /  Moving to point  /  Attacks the first enemy in range"
+		return
+	var attack_state: String
+	if battle.order == BattleRules.Order.NONE:
+		attack_state = "No attack order"
+	elif battle.order == BattleRules.Order.DIRECT_TARGET and battle.is_moving():
+		attack_state = "PURSUING %s" % target
+	elif battle.order == BattleRules.Order.ATTACK_MOVE:
+		attack_state = "ATTACK-MOVE / Engaging %s" % target
+	elif not battle.is_attacking():
+		attack_state = "TARGET %s / OUT OF RANGE" % target
 	elif battle.release_at >= 0.0:
-		combat.text = "WIND-UP %.2fs  /  Moving cancels this shot  /  Target %s  /  Shots %d" % [battle.release_at - battle.elapsed, target, battle.shots_released]
-	elif battle.target_id == -1:
-		combat.text = "NO TARGET IN RANGE  /  Move closer or restart the encounter"
+		attack_state = "WIND-UP %.2fs / Target %s" % [battle.release_at - battle.elapsed, target]
+	elif battle.elapsed < battle.next_attack_at:
+		attack_state = "RECOVERING %.2fs / Target %s" % [battle.next_attack_at - battle.elapsed, target]
 	else:
-		combat.text = "RECOVERING %.2fs  /  Move now!  /  Target %s  /  Shots %d" % [maxf(0.0, battle.next_attack_at - battle.elapsed), target, battle.shots_released]
+		attack_state = "READY / Target %s" % target
+	if battle.elapsed < release_until:
+		combat.text = "SHOT RELEASED  /  Move now  /  %s" % target
+	else:
+		combat.text = "%s%s" % [attack_state, " / MOVING" if battle.is_moving() else ""]
 
 func _add_encounter() -> void:
-	for index: int in battle.enemies.size():
-		var view := EnemyView.new(String.chr(65 + index))
+	for index: int in battle.units.size():
+		var view := EnemyView.new()
 		add_child(view)
 		enemies.append(view)
 	var material := StandardMaterial3D.new()
@@ -162,11 +247,11 @@ func _update_controls() -> void:
 	start.text = "Restart [R]" if running else "Start [Enter]"
 	if not running:
 		status.text = "READY  /  %s selected" % chosen
-		hint.text = "Choose controls, then Start. Stop to shoot. Both modes share the same encounter."
+		hint.text = "Choose a mode, then Start. Unit inspection and the attack order are separate."
 		return
 	var active: String = "WASD" if battle.mode == BattleRules.Mode.WASD else "Right-click"
 	status.text = "ATTEMPT %02d  /  Playing: %s  /  Next restart: %s" % [attempt, active, chosen]
 	if battle.mode == BattleRules.Mode.WASD:
-		hint.text = "WASD: move. Release: shoot. Left-click: target. Gold flash: move safely. R: restart."
+		hint.text = "WASD: move / Click enemy: inspect + target / A moves left / R restarts"
 	else:
-		hint.text = "Right-click: move. Stop: shoot. Left-click: target. Gold flash: move safely. R: restart."
+		hint.text = "Right-click ground: move / enemy: pursue / A+click: attack-move or target / Esc: cancel / R: restart"

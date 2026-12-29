@@ -139,7 +139,8 @@ class Desktop:
             raise c.WinError(c.get_last_error())
 
     def key(self, key: str, seconds: float = 0.1, pause: float = 0.2) -> None:
-        vk = 0x0D if key == "ENTER" else ord(key.upper())
+        named_keys = {"ENTER": 0x0D, "ESC": 0x1B}
+        vk = named_keys[key.upper()] if key.upper() in named_keys else ord(key.upper())
         scan = self.user.MapVirtualKeyW(vk, 0)
         down = Input(type=1, keyboard=Keyboard(scan=scan, flags=8))
         up = Input(type=1, keyboard=Keyboard(scan=scan, flags=10))
@@ -227,6 +228,7 @@ class Desktop:
 
         gold = lambda r, g, b: r > 200 and g > 140 and b < 110
         green = lambda r, g, b: 70 < r < 200 and g > 200 and b < 150
+        blue = lambda r, g, b: r < 100 and 70 < g < 170 and b > 200
         hero["release_pixels"] = count((int(hero["x"]) - 12, int(hero["y"]) - 28,
                                          int(hero["x"]) + 12, int(hero["y"]) - 8), gold)
         hero["enemies"] = {}
@@ -234,6 +236,7 @@ class Desktop:
             hero["enemies"][letter] = {
                 "health_pixels": count((x - 32, foot_y - 80, x + 32, foot_y - 20), green),
                 "selection_pixels": count((x - 25, foot_y - 14, x + 25, foot_y + 20), gold),
+                "inspection_pixels": count((x - 30, foot_y - 16, x + 30, foot_y + 22), blue),
             }
         return hero
 
@@ -319,41 +322,102 @@ def combat_journey(desktop: Desktop, record) -> None:
         prefix = "18-combat-" + mode
         desktop.key(mode_key)
         desktop.key("R", 0.03, pause=0.03)
-        initial = record(f"Restart in {mode}; inspect full health and fresh wind-up", prefix + "-reset")
+        initial = record(f"Restart in {mode}; show fresh health and no target", prefix + "-reset")
         require(initial["enemies"]["A"]["health_pixels"] > 30, "Fresh enemy health bar is not visible")
-        # Cancel the first wind-up using actual movement input, then observe that
-        # it deals no damage before the preserved interval permits another shot.
+        time.sleep(1.3)
+        idle = record("Wait with no attack command", prefix + "-idle")
+        require(all(idle["enemies"][name]["health_pixels"] >= initial["enemies"][name]["health_pixels"] - 3
+                    for name in ["A", "B", "C"]), "A stopped hero attacked without an explicit order")
+        require(all(idle["enemies"][name]["selection_pixels"] < 10 for name in ["A", "B", "C"]),
+                "An enemy received an automatic target marker")
+
         if mode == "wasd":
-            desktop.key("D", 0.12, pause=0.05)
+            desktop.click(576, 252)
+            selected = record("Left-click out-of-range Enemy C to inspect and target", prefix + "-select-c")
+            require(selected["enemies"]["C"]["selection_pixels"] > 30,
+                    "WASD left-click did not mark the selected attack target")
+            desktop.key("W", 0.5, pause=0.0)
+            moving = record("Move into range while the selected target remains active", prefix + "-moving")
+            require(moving["y"] < selected["y"] - 10, "WASD did not move toward the selected target")
+            released = wait_for_release(prefix)
+            require(released["enemies"]["C"]["selection_pixels"] > 30,
+                    "The WASD attack target was lost during movement")
+            time.sleep(0.2)
+            damaged = record("Selected enemy loses health while WASD attack is active", prefix + "-damage")
+            require(damaged["enemies"]["C"]["health_pixels"] < selected["enemies"]["C"]["health_pixels"] - 5,
+                    "Selected out-of-range enemy did not take visible damage after entering range")
+            desktop.click(800, 320)
+            empty = record("Left-click empty ground clears inspection but keeps attack target", prefix + "-empty")
+            require(empty["enemies"]["C"]["selection_pixels"] > 30,
+                    "Empty-ground inspection click cleared the WASD attack target")
         else:
-            desktop.click(600, 447, right=True)
-            time.sleep(0.08)
-        cancelled = record("Move during wind-up; health stays full", prefix + "-cancel")
-        require(cancelled["enemies"]["A"]["health_pixels"] >= initial["enemies"]["A"]["health_pixels"] - 3,
-                "Unreleased cancelled shot damaged the enemy")
+            desktop.click(656, 325)
+            inspected = record("Left-click Enemy B for details only", prefix + "-inspect-b")
+            require(inspected["enemies"]["B"]["inspection_pixels"] > 20,
+                    "Right-click mode did not show the unit inspection ring")
+            require(inspected["enemies"]["B"]["selection_pixels"] < 10,
+                    "Ordinary left-click issued an attack order in right-click mode")
+            desktop.click(576, 252, right=True)
+            released = wait_for_release(prefix + "-direct")
+            require(released["y"] < inspected["y"] - 15,
+                    "Right-click enemy order did not move the hero toward the out-of-range target")
+            require(released["enemies"]["C"]["selection_pixels"] > 30,
+                    "Direct attack order did not show its enemy target")
+            time.sleep(0.2)
+            damaged = record("Direct attack order reaches range and damages Enemy C", prefix + "-direct-damage")
+            require(damaged["enemies"]["C"]["health_pixels"] < initial["enemies"]["C"]["health_pixels"] - 5,
+                    "Right-click direct order did not visibly damage its target")
+
+            desktop.key("R", 0.03, pause=0.03)
+            route_start = record("Restart before a plain ground move", prefix + "-plain-reset")
+            desktop.click(410, 315, right=True)
+            time.sleep(1.8)
+            plain_move = record("Right-click ground route passes near an enemy without attacking", prefix + "-plain-move")
+            require(plain_move["x"] < route_start["x"] - 80, "Right-click ground did not move toward its destination")
+            require(plain_move["enemies"]["A"]["health_pixels"] >= route_start["enemies"]["A"]["health_pixels"] - 3,
+                    "Plain right-click movement attacked an enemy along its route")
+
+            desktop.key("R", 0.03, pause=0.03)
+            desktop.key("A")
+            armed = record("A arms one attack-move click", prefix + "-attack-move-armed")
+            desktop.click(800, 205)
+            order = record("A+left-click ground begins attack-move", prefix + "-attack-move")
+            require(order["enemies"]["A"]["selection_pixels"] > 30,
+                    "Attack-move did not engage the nearest enemy already in range")
+            released = wait_for_release(prefix + "-attack-move")
+            time.sleep(0.2)
+            damage = record("Attack-move releases a shot at the first in-range enemy", prefix + "-attack-move-damage")
+            require(damage["enemies"]["A"]["health_pixels"] < order["enemies"]["A"]["health_pixels"] - 5,
+                    "Attack-move did not visibly damage its first in-range enemy")
+
+            desktop.key("R", 0.03, pause=0.03)
+            desktop.key("A")
+            desktop.click(656, 325)
+            direct = record("A+left-click enemy issues a direct attack order", prefix + "-a-click-enemy")
+            require(direct["enemies"]["B"]["selection_pixels"] > 30,
+                    "A+left-click enemy did not mark that unit as the direct target")
+            wait_for_release(prefix + "-a-click")
+
+            desktop.key("A")
+            armed_cancel = record("A arms another attack-move command", prefix + "-cancel-armed")
+            desktop.key("ESC")
+            cancelled = record("Escape cancels the armed attack-move command", prefix + "-cancelled")
+            require(cancelled["enemies"]["B"]["selection_pixels"] > 30,
+                    "Cancelling attack-move removed the active direct attack order")
+
+            desktop.key("A")
+            armed_right = record("A arms attack-move before a right-click override", prefix + "-right-override-armed")
+            desktop.click(410, 315, right=True)
+            override = record("Right-click cancels A and performs the ground move", prefix + "-right-override")
+            require(override["x"] < armed_right["x"] - 10,
+                    "Right-click did not replace the armed attack-move with a ground move")
+            require(override["enemies"]["B"]["selection_pixels"] < 10,
+                    "Right-click ground override did not clear the direct attack target")
 
         desktop.key("R", 0.03, pause=0.03)
-        desktop.click(656, 325)
-        selected = record("Left-click farther enemy B while A is nearer", prefix + "-select-b")
-        require(selected["enemies"]["B"]["selection_pixels"] > 30, "Left-click did not select enemy B")
-        require(selected["enemies"]["A"]["selection_pixels"] < 10, "Nearest enemy A remained selected")
-        released = wait_for_release(prefix)
-        require(released["enemies"]["B"]["selection_pixels"] > 30, "Target B was not retained through release")
-        if mode == "wasd":
-            desktop.key("D", 0.2, pause=0.05)
-        else:
-            desktop.click(603, 447, right=True)
-            time.sleep(0.1)
-        moved = record("Move after release; projectile still damages B", prefix + "-step-after-release")
-        require(moved["x"] > released["x"] + 10, "Hero could not reposition after release")
-        require(moved["enemies"]["B"]["health_pixels"] < selected["enemies"]["B"]["health_pixels"] - 5,
-                "Committed shot did not visibly reduce B's health")
-        require(moved["enemies"]["A"]["health_pixels"] >= selected["enemies"]["A"]["health_pixels"] - 3,
-                "Explicit targeting damaged the nearer enemy instead")
-        desktop.key("R", 0.03, pause=0.03)
-        reset = record("Restart restores health and clears the old selection and shot", prefix + "-restart")
-        require(reset["enemies"]["B"]["health_pixels"] >= selected["enemies"]["B"]["health_pixels"] - 3,
-                "Restart failed to restore enemy health")
+        reset = record("Restart restores health, hero position, and empty target state", prefix + "-restart")
+        require(all(reset["enemies"][name]["health_pixels"] >= initial["enemies"][name]["health_pixels"] - 3
+                    for name in ["A", "B", "C"]), "Restart failed to restore enemy health")
         require(abs(reset["x"] - initial["x"]) < 3 and abs(reset["y"] - initial["y"]) < 3,
                 "Combat restart failed to restore the hero")
 

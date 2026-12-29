@@ -1,6 +1,6 @@
 ---
 name: verify-game
-description: Verify Godot movement, basic attacks, target selection, and restart through real keyboard and mouse input with rendered evidence.
+description: Verify Godot movement, unit inspection, mode-specific attack orders, and restart through real keyboard and mouse input with rendered evidence.
 ---
 
 # Verify the playable encounter
@@ -17,7 +17,7 @@ For repeatable Windows verification, run:
 python3 .agents/skills/verify-game/scripts/verify_game.py
 ```
 
-The helper launches the pinned standard engine with a 1152x720 client area and completes movement, restart, and combat journeys. It needs an unlocked Windows desktop. Let it keep focus for about 30 seconds. It uses native Windows input and screen capture without Python packages. At launch it activates its owned window; it stops if the game later loses focus.
+The helper launches the pinned standard engine with a 1152x720 client area and completes movement, restart, and combat journeys. It needs an unlocked Windows desktop. Let it keep focus for about 40 seconds. It uses native Windows input and screen capture without Python packages. At launch it activates its owned window; it stops if the game later loses focus.
 
 The helper prints its evidence directory before launching. It closes its own process after success or failure. Each attempt gets a new directory under `.scratch/verify-game/`. An exclusive `active.lock` prevents two helpers from driving the desktop together. Close other game instances before starting. A manual instance is never an automation target.
 
@@ -37,7 +37,7 @@ If a previous run left `active.lock`, inspect its helper PID and the recorded ga
 
 The [movement recipe](features/movement.md) covers all four WASD directions, release, ground clicks, and both mode-selection entry points. The [restart recipe](features/restart.md) covers the button, R, Enter, preserved mode, and a pending destination that must not resume.
 
-The [combat recipe](features/combat.md) covers left-click selection of the farther enemy, target retention, wind-up cancellation, the release flash, post-release movement and damage, and restoring health on restart in both modes.
+The [combat recipe](features/combat.md) covers no automatic target acquisition, WASD target-and-inspect while moving, right-click inspection and direct pursuit, plain movement without attacks, A attack-move, cancellation, shared cadence, and restoring health on restart.
 
 The helper sends OS keyboard and mouse events to its own window. It observes the cyan hero's screen position in captured pixels. It never sets battle state or calls game methods. Coordinates in the map refer to the verified 1152x720 client area. If the layout changes, inspect fresh screenshots and update coordinates before trusting a run.
 

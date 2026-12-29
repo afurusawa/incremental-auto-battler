@@ -2,7 +2,7 @@
 
 A planned hero-controlled army battler: lead automatically spawning troops, turn the tide of a fight, and push toward the enemy base. The intended direction is stylized 3D, solo play, and two-player PvE co-op.
 
-**Current milestone: first playable solo battle.** The second checkpoint adds ranged basic attacks, target selection, and movement between committed shots to the 3D hero, both movement modes, and repeatable restart. Battle-performance requirements will be discussed before a benchmark is designed.
+**Current milestone: first playable solo battle.** The second checkpoint adds ranged basic attacks, mode-specific target orders, unit inspection, and repeatable restart to the 3D hero. Battle-performance requirements will be discussed before a benchmark is designed.
 
 ## Play the combat checkpoint
 
@@ -10,9 +10,9 @@ A planned hero-controlled army battler: lead automatically spawning troops, turn
 python3 scripts/godot.py --path game
 ```
 
-Choose WASD or Right-click with the on-screen buttons, or press 1 or 2. Click Start or press Enter. Hold WASD to steer, or right-click the ground to give a destination. Choose a mode and click Restart, press R, or press Enter to begin a fresh attempt. The chosen mode applies on restart. Both modes use the same start and speed, and restart clears old destinations.
+Choose WASD or Right-click with the on-screen buttons, or press 1 or 2. Click Start or press Enter. In WASD mode, hold WASD to steer and left-click an enemy to inspect and target it. The hero automatically attacks that target in range, including while moving. In Right-click mode, right-click ground to move, right-click an enemy to pursue and attack, or press A then left-click ground to attack-move. Left-click any visible unit to inspect it. Choose a mode and click Restart, press R, or press Enter to begin a fresh attempt. The chosen mode applies on restart. Both modes use the same start and speed, and restart clears old orders.
 
-The fixed camera shows the cyan hero and three labelled red enemies. Stop to attack the nearest enemy within 7.5 metres, or left-click another enemy in range to select it. The gold ring beneath an enemy marks your retained target. A 0.4-second wind-up precedes the gold release flash; move after that flash to reposition while waiting for the next attack. Moving before release cancels the shot and preserves its 1.2-second attack interval. Each committed projectile deals 25 damage on impact. Restart restores health, shots, targeting, timing, and movement orders.
+The fixed camera shows the cyan hero and three labelled red enemies. The inspector shows a selected unit's name, type, team, and health. A gold ring marks the current attack target; a cyan ring marks an inspected unit. Attacks have a 0.4-second wind-up, a visible release flash and projectile, a 1.2-second minimum interval, and 25 damage. Movement and changing orders cannot shorten the interval. Restart restores health, shots, inspection, attack orders, timing, and movement.
 
 Run headless battle-rule scenarios, restart, and HUD checks with `python3 scripts/test_game.py`. Run the native Windows interaction proof with `python3 .agents/skills/verify-game/scripts/verify_game.py` on an unlocked desktop. Leave its window foreground for about 30 seconds. It closes its own process and preserves screenshots, action records, and logs under `.scratch/verify-game/`.
 

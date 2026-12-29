@@ -40,7 +40,7 @@ def main() -> int:
         shutil.copytree(ROOT / "game", fresh, ignore=shutil.ignore_patterns(".godot"))
         launched = run(binary, ["--quit-after", "30"], evidence / "fresh-launch.log", project=fresh)
         if (launched.returncode or ERROR.search(launched.stdout + launched.stderr)
-                or "Movement ready:" not in launched.stdout):
+                or "Combat ready:" not in launched.stdout):
             return 1
         imported = run(binary, ["--import"], evidence / "import.log")
         if imported.returncode or ERROR.search(imported.stdout + imported.stderr):
@@ -61,7 +61,7 @@ def main() -> int:
             return 1
         smoke = run(binary, ["--quit-after", "120"], evidence / "scene.log")
         return 1 if (smoke.returncode or ERROR.search(smoke.stdout + smoke.stderr)
-                     or "Movement ready:" not in smoke.stdout) else 0
+                     or "Combat ready:" not in smoke.stdout) else 0
     except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
         (evidence / "failure.log").write_text(str(error), encoding="utf-8")
         print(f"FAIL: {error}")

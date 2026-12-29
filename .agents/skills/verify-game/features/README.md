@@ -4,7 +4,7 @@ The current playable checkpoint has three user-facing features:
 
 - [Movement and mode selection](movement.md).
 - [Repeatable restart](restart.md).
-- [Basic attacks and stutter stepping](combat.md).
+- [Targeting, inspection, and attack orders](combat.md).
 
 Launch from the repository root with `python3 scripts/godot.py --path game`. The baseline shows READY with WASD selected, a cyan hero on the gold starting ring, and visible Start and mode buttons.
 

@@ -1,6 +1,6 @@
 # First playable milestone plan
 
-Status: milestone scope and seven delivery checkpoints are confirmed and published. Checkpoint 1, “Move the hero and restart the scene,” is implemented. The other six checkpoints remain planned.
+Status: milestone scope and seven delivery checkpoints are confirmed and published. Checkpoints 1 and 2 are implemented. Checkpoints 3–7 remain planned.
 
 Published specification: [First playable: solo lane battle and movement comparison](https://github.com/afurusawa/incremental-auto-battler/issues/1). The tracker issue is the delivery specification; this document retains the planning context.
 
@@ -16,9 +16,11 @@ The first playable uses keyboard and mouse with a fixed elevated camera. WASD is
 
 ## Basic attacks
 
-The prototype hero has ranged basic attacks and automatically acquires the nearest enemy in range, as in an RTS. Left-click can select a specific target. The hero keeps its target until it dies or leaves range and never automatically pursues it. Enemy troops and the enemy base are valid targets.
+The prototype hero has ranged basic attacks, with different orders for each movement mode. In WASD mode, left-clicking a visible enemy both inspects it and sets it as the attack target, at any distance. The hero attacks that target whenever it is in range, including while moving. It keeps the target through range loss until the enemy dies or the player clicks another enemy. It never chases or automatically picks a new target. Left-clicking an ally only inspects it; left-clicking empty ground clears inspection without changing the attack target. Right-click has no command in WASD mode; A still moves left.
 
-Attacks begin while the hero is stationary. Moving before a shot releases cancels that attack. Moving after release allows repositioning while waiting for the next attack. Movement does not shorten or reset the wait to get another shot sooner. These rules support stutter stepping.
+In right-click mode, left-click only inspects a visible unit. Right-clicking an enemy gives a direct attack order: the hero pursues it, stops at attack range, and attacks automatically. If the enemy moves out of range while it remains gameplay-visible, the hero follows again. Death or a gameplay visibility break clears the order and stops the hero; it does not resume when visibility returns. Camera-edge or off-screen position alone does not break visibility. Right-clicking ground gives a move order and never attacks enemies along that route. Pressing A arms one left-click: ground gives an attack-move order, which pauses to attack the nearest visible enemy in range and resumes the route after the enemy dies or leaves range; an enemy gives a direct attack order. Escape cancels the armed A command, while right-click cancels it and performs the ordinary right-click command. A is an attack command only in right-click mode.
+
+Both modes share a 0.4-second wind-up, 1.2-second minimum attack interval, and 25 damage. Movement and order changes cannot shorten the interval; WASD movement does not cancel an attack wind-up. Left-click inspection shows unit name, type, team, and current/max health. Add damage, range, and interval when those stats are defined for the inspected unit.
 
 ## Active abilities
 
@@ -29,11 +31,11 @@ The hero starts with two fixed active abilities in both movement modes:
 
 Selecting an ability shows a preview of its affected area. Left-click confirms its placement instead of selecting a basic attack target. Pressing the ability key alone does not cast it.
 
-Escape or right-click cancels targeting without consuming a cooldown. In right-click movement mode, that right-click also gives the normal movement order.
+Escape or right-click cancels targeting without consuming a cooldown. In right-click movement mode, that right-click also gives the normal movement order. When abilities arrive, their preview and A attack-move are mutually exclusive; the newest command replaces the other without spending a cooldown.
 
 An out-of-range location is visibly invalid. Clicking there keeps the preview open, consumes no cooldown, and does not make the hero walk into casting range.
 
-Aiming and casting preserve movement. WASD remains usable while aiming. In right-click movement mode, the hero continues toward the last destination while the player aims. A valid confirmed cast activates immediately, without a casting delay or movement stop. Basic attacks retain their separate stationary firing rule.
+Aiming and casting preserve movement. WASD remains usable while aiming. In right-click movement mode, the hero continues toward the last destination while the player aims. A valid confirmed cast activates immediately, without a casting delay or movement stop. Basic attack orders retain the mode-specific behavior above.
 
 Acquiring abilities, four active ability slots, and a rebinding menu are outside the first playable.
 
@@ -57,19 +59,19 @@ Steering around enemy attacks while aiming abilities is a meaningful part of com
 
 ## Control comparison and playtesting
 
-Choose a movement mode and restart the same battle to compare WASD and right-click movement. Keep forces, attack timing, abilities, and starting positions identical. Test whether the player can stutter step, dodge marked attacks, and place abilities while moving. Separately, check whether useful intervention saves troops and changes the battle's outcome. The user's playtesting determines the preferred controls.
+Choose a movement mode and restart the same battle to compare WASD and right-click movement. Keep forces, attack timing, abilities, and starting positions identical. Test target inspection, attacking while moving, direct pursuit, attack-move, dodging marked attacks, and placing abilities while moving. Separately, check whether useful intervention saves troops and changes the battle's outcome. The user's playtesting determines the preferred controls.
 
 Polished movement is not a prerequisite for this experiment, and the control comparison should account for that limit. A preferred movement scheme may remain undecided after early playtesting if more refinement is needed to judge it fairly.
 
 ## Planned verification
 
-Automated scenarios, the fresh-launch check, the layout check, and rendered interaction have been completed for checkpoint 1. Human playtesting has not been done. The checks below for the remaining checkpoints are planned for future implementation.
+Automated scenarios, the fresh-launch check, the layout check, and rendered interaction have been completed for checkpoints 1 and 2. Human playtesting has not been done. The checks below for checkpoints 3–7 are planned for future implementation.
 
-Automated scenarios should exercise the same battle rules used by the playable scene. They should check automatic and selected targets, lack of automatic pursuit, attack cancellation before release, movement after release, and unchanged attack cadence. They should also check valid ability effects and cooldowns, cancellation and invalid targeting, wave spawning, ranged-attacker replacement, hero respawn, base victory and defeat, and restart state.
+Automated scenarios should exercise the same battle rules used by the playable scene. They should check no target acquisition while idle, mode-specific inspection and targeting, movement during a selected attack, direct target pursuit and invalidation, ordinary movement without attacks, attack-move pause/resume and target choice, shared cadence, and restart state. They should also check valid ability effects and cooldowns, cancellation and invalid targeting, wave spawning, ranged-attacker replacement, hero respawn, and base victory and defeat.
 
-Rendered interaction should verify both movement modes, ability previews, click confirmation, cancellation, and movement while aiming. Health, attack releases, targeting, cooldowns, and enemy warnings must be readable in the scene.
+Rendered interaction should verify both movement modes, unit details, target rings, WASD attacks while moving, right-click pursuit, plain movement, attack-move, cancellation, and later ability previews and click confirmation. Health, attack releases, targeting, cooldowns, and enemy warnings must be readable in the scene.
 
-Human playtesting should compare the same battle in both movement modes and compare useful hero intervention with little or no intervention. Record whether troops survive longer, the army advances, and base damage or the battle result changes. Human judgement is needed for stutter stepping, dodging, aiming comfort, and whether the hero's influence is understandable.
+Human playtesting should compare the same battle in both movement modes and compare useful hero intervention with little or no intervention. Record whether troops survive longer, the army advances, and base damage or the battle result changes. Human judgement is needed for target selection, pursuit, attack-move, dodging, aiming comfort, and whether the hero's influence is understandable.
 
 Follow the repository workflow after the first runnable slice: create the project-owned verification skill from the real launch and interaction paths, prove one feature end to end, and preserve evidence under `.scratch/`. Report automated checks, rendered interaction, human playtesting, and any performance measurements separately. This prototype does not establish large-army performance requirements.
 
@@ -95,17 +97,17 @@ Deliver a runnable 3D scene with the fixed elevated camera, visible hero, both m
 
 Completion evidence: move the hero with WASD, restart in right-click mode, move to a clicked location, and restart again with no leftover movement order. After this first runnable slice, create the repository's project-owned verification skill from these real launch and interaction paths and prove movement and restart end to end.
 
-### 2. Shoot enemies and stutter step
+### 2. Attack and move in both control modes
 
 Blocked by: checkpoint 1, Move the hero and restart the scene.
 
-Deliver the ranged hero's automatic attacks, manual target selection, readable health and shot release, and movement taking priority over attacks. A small enemy encounter makes targeting and attack timing testable before the full army battle.
+Deliver mode-specific attack orders, unit inspection, readable health and shot release, and shared attack timing. In WASD mode, selecting an enemy attacks it while moving without chasing. In right-click mode, enemy clicks pursue and attack, ground clicks move only, and A+click gives attack-move or a direct target order. A small enemy encounter makes targeting and timing testable before the full army battle.
 
-Completion evidence: acquire a nearby enemy, select another enemy, cancel a shot before release, and move between released shots in both movement modes. Automated scenarios verify that movement does not accelerate the attack cadence and that the hero does not automatically chase targets.
+Completion evidence: verify unit inspection and target selection in both modes, WASD attacks while moving, right-click enemy pursuit and ground movement, A attack-move and direct orders, Escape cancellation, unchanged attack cadence, and a clean restart. Automated scenarios verify that no target is acquired while idle, orders behave by mode, and only direct right-click orders chase.
 
 ### 3. Fight a complete lane battle
 
-Blocked by: checkpoint 2, Shoot enemies and stutter step.
+Blocked by: checkpoint 2, Attack and move in both control modes.
 
 Deliver both bases, scheduled melee waves, readable autonomous troop fighting, base damage, victory and defeat, and hero defeat and respawn. The hero can pass through troops and participate through its basic attacks. The enemy ranged attacker and active abilities arrive in later checkpoints.
 
@@ -113,7 +115,7 @@ Completion evidence: troops spawn, fight, advance, and damage a base; a base can
 
 ### 4. Aim and cast burst
 
-Blocked by: checkpoint 2, Shoot enemies and stutter step.
+Blocked by: checkpoint 2, Attack and move in both control modes.
 
 Deliver Q selection, affected-area preview, left-click confirmation, cancellation, invalid-range feedback, damage, and cooldowns. Preserve movement while targeting and casting, including right-click cancellation and movement in right-click mode.
 
@@ -141,7 +143,7 @@ Blocked by: checkpoint 5, Protect allied troops with rally, and checkpoint 6, Do
 
 Deliver the integrated few-minute battle with readable feedback, adjustable numerical balance, and repeatable restarts for comparison. Human playtesting compares both movement modes and useful hero intervention against little or no intervention.
 
-Completion evidence: record the user's observations of stutter stepping, targeting, dodging, and troop support. Preserve paired battle observations showing whether intervention changes troop survival, base damage, or the result. Separate automated results, rendered interaction evidence, and human judgement. A lasting movement preference can remain open if roughness prevents a fair comparison; record why and what needs another test.
+Completion evidence: record the user's observations of targeting, pursuit, attack-move, dodging, and troop support. Preserve paired battle observations showing whether intervention changes troop survival, base damage, or the result. Separate automated results, rendered interaction evidence, and human judgement. A lasting movement preference can remain open if roughness prevents a fair comparison; record why and what needs another test.
 
 This final checkpoint includes human judgement. Automated checks can establish rule correctness, but cannot declare the movement comfortable or the battle worth developing further.
 
@@ -150,7 +152,7 @@ This final checkpoint includes human judgement. Automated checks can establish r
 The milestone definition and seven-checkpoint breakdown are confirmed. Numerical tuning and the lasting movement preference are intentionally left to the prototype. The specification has seven child tickets with acceptance conditions and native blocking relationships:
 
 1. [Move the hero and restart the scene](https://github.com/afurusawa/incremental-auto-battler/issues/2)
-2. [Shoot enemies and stutter step](https://github.com/afurusawa/incremental-auto-battler/issues/3)
+2. [Attack and move in both control modes](https://github.com/afurusawa/incremental-auto-battler/issues/3)
 3. [Fight a complete lane battle](https://github.com/afurusawa/incremental-auto-battler/issues/4)
 4. [Aim and cast burst](https://github.com/afurusawa/incremental-auto-battler/issues/5)
 5. [Protect allied troops with rally](https://github.com/afurusawa/incremental-auto-battler/issues/6)
