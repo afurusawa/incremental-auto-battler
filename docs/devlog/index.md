@@ -8,6 +8,7 @@ Entries reconstructed from commits or verification artifacts are labeled as reco
 
 | Date | Entry | Focus |
 | --- | --- | --- |
+| 2026-12-28 | [When is it safe to move after a shot?](entries/2026-12-28-combat-checkpoint.md) | Targeting, committed shots, and comparing stutter stepping |
 | 2026-12-28 | [WASD or click to move?](entries/2026-12-28-movement-checkpoint.md) | What kind of control fits a hero in an automatic battle? |
 | 2026-12-27 | [Choosing Godot for agent-driven development](entries/2026-12-27-stack-and-agent-workflow.md) | Why headless testing and readable project files mattered |
 | 2026-12-24 | [Working through the game idea](entries/2026-12-24-hero-army-idea.md) | The objective and subjective measures behind the game idea |

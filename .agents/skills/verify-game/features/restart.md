@@ -1,6 +1,6 @@
 # Repeatable restart
 
-Restore the hero to the gold starting ring and clear old movement orders while applying the explicitly selected mode to the fresh attempt.
+Restore the hero to the gold starting ring and clear old movement orders, damage, targets, shots, and attack timing while applying the explicitly selected mode to the fresh attempt.
 
 ## Sub-features
 
@@ -8,6 +8,7 @@ Restore the hero to the gold starting ring and clear old movement orders while a
 - `restart-key`: R and Enter start fresh attempts.
 - `restart-clear`: an old clicked destination never resumes after restart.
 - `restart-mode`: the chosen mode applies to the new attempt and remains usable.
+- `restart-combat`: health returns to full, old selection clears, and no old shot survives.
 
 ## How to get to it (user POV)
 
@@ -23,6 +24,7 @@ Preconditions: use the foreground owned 1152x720 window from the movement recipe
 - Stale-order rejection: wait three seconds. `12-no-stale-order.png` must match the starting hero position and show no pending ring.
 - Mode retention: right-click ground at 390,300. `13-arrive.png` proves the chosen Right-click mode still works; `14-stopped.png` proves arrival stops movement.
 - Enter reset: press 1 and Enter. `15-key-select-wasd.png` shows the starting position with WASD active. Hold D to prove the new mode works.
+- Combat reset: follow [the combat recipe](combat.md). Its `18-combat-*-restart.png` frames show all enemies at 100/100, the hero at its start, and a fresh automatic selection of A. The shared-rule scenarios separately check clearing wind-up, projectiles, and timing.
 
 ## Gotchas
 

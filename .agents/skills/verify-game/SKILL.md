@@ -1,11 +1,11 @@
 ---
 name: verify-game
-description: Verify the Godot movement scene through real keyboard and mouse input, capture rendered evidence, and check restart or movement-mode regressions.
+description: Verify Godot movement, basic attacks, target selection, and restart through real keyboard and mouse input with rendered evidence.
 ---
 
-# Verify the movement scene
+# Verify the playable encounter
 
-Use this project-owned skill after changes to movement, mode selection, restart, or the HUD. Read [the feature map](features/README.md) before choosing proof paths. Run commands from the repository root.
+Use this project-owned skill after changes to movement, mode selection, combat, restart, or the HUD. Read [the feature map](features/README.md) before choosing proof paths. Run commands from the repository root.
 
 ## Launch
 
@@ -17,7 +17,7 @@ For repeatable Windows verification, run:
 python3 .agents/skills/verify-game/scripts/verify_game.py
 ```
 
-The helper launches the pinned standard engine with a 1152x720 client area and completes the movement and restart journeys. It needs an unlocked Windows desktop. Let it keep focus for about 20 seconds. It uses native Windows input and screen capture without Python packages. It stops if the game loses focus.
+The helper launches the pinned standard engine with a 1152x720 client area and completes movement, restart, and combat journeys. It needs an unlocked Windows desktop. Let it keep focus for about 30 seconds. It uses native Windows input and screen capture without Python packages. At launch it activates its owned window; it stops if the game later loses focus.
 
 The helper prints its evidence directory before launching. It closes its own process after success or failure. Each attempt gets a new directory under `.scratch/verify-game/`. An exclusive `active.lock` prevents two helpers from driving the desktop together. Close other game instances before starting. A manual instance is never an automation target.
 
@@ -37,13 +37,15 @@ If a previous run left `active.lock`, inspect its helper PID and the recorded ga
 
 The [movement recipe](features/movement.md) covers all four WASD directions, release, ground clicks, and both mode-selection entry points. The [restart recipe](features/restart.md) covers the button, R, Enter, preserved mode, and a pending destination that must not resume.
 
+The [combat recipe](features/combat.md) covers left-click selection of the farther enemy, target retention, wind-up cancellation, the release flash, post-release movement and damage, and restoring health on restart in both modes.
+
 The helper sends OS keyboard and mouse events to its own window. It observes the cyan hero's screen position in captured pixels. It never sets battle state or calls game methods. Coordinates in the map refer to the verified 1152x720 client area. If the layout changes, inspect fresh screenshots and update coordinates before trusting a run.
 
 On other operating systems, launch the scene and follow the same mapped actions using an available native desktop harness. Preserve screenshots and an action transcript. Report Windows helper coverage separately from any unverified platform.
 
 ## Evidence
 
-A passing run needs exit code 0, `passed: true` in `result.json`, a clean `engine.log`, and screenshots that match the action transcript in `actions.json`. Inspect screenshots for hero and ground readability, selected and active modes, instructions, and the restored starting position. Pixel assertions measure displacement and stopping, not text correctness or control comfort.
+A passing run needs exit code 0, `passed: true` in `result.json`, a clean `engine.log`, and screenshots that match the action transcript in `actions.json`. Inspect screenshots for hero and ground readability, selected and active modes, instructions, health, target rings, release cues, and the restored starting position. Pixel assertions measure displacement, stopping, health-bar changes, selection rings, and the release flash. Inspect text separately; automated pixels do not establish control comfort or exact combat cadence.
 
 Keep the full run directory, including failed attempts. Prove the action and its resulting state. The game currently writes no save data and has no network integration. Read-only screenshots provide the observed state; shared-rule tests provide separate automated logic coverage:
 

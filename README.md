@@ -2,9 +2,9 @@
 
 A planned hero-controlled army battler: lead automatically spawning troops, turn the tide of a fight, and push toward the enemy base. The intended direction is stylized 3D, solo play, and two-player PvE co-op.
 
-**Current milestone: first playable solo battle.** The first checkpoint provides a 3D hero, WASD and right-click movement, and repeatable restart. Battle-performance requirements will be discussed before a benchmark is designed.
+**Current milestone: first playable solo battle.** The second checkpoint adds ranged basic attacks, target selection, and movement between committed shots to the 3D hero, both movement modes, and repeatable restart. Battle-performance requirements will be discussed before a benchmark is designed.
 
-## Play the movement checkpoint
+## Play the combat checkpoint
 
 ```sh
 python3 scripts/godot.py --path game
@@ -12,9 +12,9 @@ python3 scripts/godot.py --path game
 
 Choose WASD or Right-click with the on-screen buttons, or press 1 or 2. Click Start or press Enter. Hold WASD to steer, or right-click the ground to give a destination. Choose a mode and click Restart, press R, or press Enter to begin a fresh attempt. The chosen mode applies on restart. Both modes use the same start and speed, and restart clears old destinations.
 
-The fixed camera shows the cyan hero on open ground. A gold ring marks the start. Combat is not part of this checkpoint.
+The fixed camera shows the cyan hero and three labelled red enemies. Stop to attack the nearest enemy within 7.5 metres, or left-click another enemy in range to select it. The gold ring beneath an enemy marks your retained target. A 0.4-second wind-up precedes the gold release flash; move after that flash to reposition while waiting for the next attack. Moving before release cancels the shot and preserves its 1.2-second attack interval. Each committed projectile deals 25 damage on impact. Restart restores health, shots, targeting, timing, and movement orders.
 
-Run headless movement, restart, and HUD checks with `python3 scripts/test_game.py`. Run the native Windows interaction proof with `python3 .agents/skills/verify-game/scripts/verify_game.py` on an unlocked desktop. Leave its window foreground for about 20 seconds. It closes its own process and preserves screenshots, action records, and logs under `.scratch/verify-game/`.
+Run headless battle-rule scenarios, restart, and HUD checks with `python3 scripts/test_game.py`. Run the native Windows interaction proof with `python3 .agents/skills/verify-game/scripts/verify_game.py` on an unlocked desktop. Leave its window foreground for about 30 seconds. It closes its own process and preserves screenshots, action records, and logs under `.scratch/verify-game/`.
 
 See [the gameplay verification skill](.agents/skills/verify-game/SKILL.md) for feature recipes and evidence requirements. Setup checks, automated scenarios, rendered interaction, human playtesting, and performance measurements establish different things.
 

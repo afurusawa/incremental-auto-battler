@@ -59,6 +59,11 @@ class Desktop:
         self.user.GetDC.restype = w.HDC
         self.user.ReleaseDC.argtypes = [w.HWND, w.HDC]
         self.user.SetForegroundWindow.argtypes = [w.HWND]
+        self.user.ShowWindow.argtypes = [w.HWND, c.c_int]
+        self.user.BringWindowToTop.argtypes = [w.HWND]
+        self.user.SetFocus.argtypes = [w.HWND]
+        self.user.SetActiveWindow.argtypes = [w.HWND]
+        self.user.AttachThreadInput.argtypes = [w.DWORD, w.DWORD, w.BOOL]
         self.user.IsWindowVisible.argtypes = [w.HWND]
         self.user.GetWindowThreadProcessId.argtypes = [w.HWND, c.POINTER(w.DWORD)]
         self.user.GetClientRect.argtypes = [w.HWND, c.POINTER(w.RECT)]
@@ -98,7 +103,21 @@ class Desktop:
             time.sleep(0.1)
         if self.hwnd is None:
             raise RuntimeError("Owned game window did not appear within 15 seconds")
-        self.user.SetForegroundWindow(self.hwnd)
+        # Windows can deny a background caller's focus request. Temporarily join
+        # the foreground input queue to activate only the window we just created.
+        foreground = self.user.GetForegroundWindow()
+        foreground_thread = self.user.GetWindowThreadProcessId(foreground, None)
+        own_thread = c.WinDLL("kernel32").GetCurrentThreadId()
+        attached = self.user.AttachThreadInput(own_thread, foreground_thread, True)
+        try:
+            self.user.ShowWindow(self.hwnd, 9)
+            self.user.BringWindowToTop(self.hwnd)
+            self.user.SetActiveWindow(self.hwnd)
+            self.user.SetForegroundWindow(self.hwnd)
+            self.user.SetFocus(self.hwnd)
+        finally:
+            if attached:
+                self.user.AttachThreadInput(own_thread, foreground_thread, False)
         time.sleep(0.4)
         self.doctor()
 
@@ -119,7 +138,7 @@ class Desktop:
         if self.user.SendInput(1, c.byref(event), c.sizeof(Input)) != 1:
             raise c.WinError(c.get_last_error())
 
-    def key(self, key: str, seconds: float = 0.1) -> None:
+    def key(self, key: str, seconds: float = 0.1, pause: float = 0.2) -> None:
         vk = 0x0D if key == "ENTER" else ord(key.upper())
         scan = self.user.MapVirtualKeyW(vk, 0)
         down = Input(type=1, keyboard=Keyboard(scan=scan, flags=8))
@@ -131,7 +150,7 @@ class Desktop:
             # Release even if focus changes, so a failed run cannot strand a held key.
             if self.user.SendInput(1, c.byref(up), c.sizeof(Input)) != 1:
                 raise c.WinError(c.get_last_error())
-        time.sleep(0.2)
+        time.sleep(pause)
         if self.user.GetAsyncKeyState(vk) & 0x8000:
             raise RuntimeError(f"{key} is still held at the desktop after release; input was interrupted")
 
@@ -192,8 +211,31 @@ class Desktop:
                     points.append((x, y))
         if len(points) < 50:
             raise RuntimeError("Cyan hero not distinguishable in the captured scene")
-        return {"x": sum(p[0] for p in points) / len(points),
-                "y": sum(p[1] for p in points) / len(points), "pixels": len(points)}
+        # Anchor to the lower body: a release flash can cover the head and shift
+        # the centroid without the hero moving.
+        hero = {"x": (min(p[0] for p in points) + max(p[0] for p in points)) / 2,
+                "y": max(p[1] for p in points) - 12, "pixels": len(points)}
+
+        def count(box, color):
+            total = 0
+            for y in range(box[1], box[3]):
+                for x in range(box[0], box[2]):
+                    index = (y * width + x) * 4
+                    blue, green, red = raw[index:index + 3]
+                    total += color(red, green, blue)
+            return total
+
+        gold = lambda r, g, b: r > 200 and g > 140 and b < 110
+        green = lambda r, g, b: 70 < r < 200 and g > 200 and b < 150
+        hero["release_pixels"] = count((int(hero["x"]) - 12, int(hero["y"]) - 28,
+                                         int(hero["x"]) + 12, int(hero["y"]) - 8), gold)
+        hero["enemies"] = {}
+        for letter, x, foot_y in [("A", 496, 360), ("B", 656, 338), ("C", 576, 252)]:
+            hero["enemies"][letter] = {
+                "health_pixels": count((x - 32, foot_y - 80, x + 32, foot_y - 20), green),
+                "selection_pixels": count((x - 25, foot_y - 14, x + 25, foot_y + 20), gold),
+            }
+        return hero
 
 
 def journey(desktop: Desktop, evidence: Path, events: list[dict]) -> None:
@@ -257,6 +299,66 @@ def journey(desktop: Desktop, evidence: Path, events: list[dict]) -> None:
     desktop.click(850, 260, right=True)
     require(record("WASD button, then 2 and R choose Right-click", "17-key-select-click")["x"] > start["x"] + 10,
             "Keyboard Right-click selection did not apply")
+    combat_journey(desktop, record)
+
+
+def combat_journey(desktop: Desktop, record) -> None:
+    def require(condition: bool, message: str) -> None:
+        if not condition:
+            raise RuntimeError(message)
+
+    def wait_for_release(prefix: str) -> dict:
+        deadline = time.monotonic() + 2.5
+        frame = 0
+        while time.monotonic() < deadline:
+            frame += 1
+            observed = record("Wait for the rendered gold release flash", f"{prefix}-release-{frame:02d}")
+            if observed["release_pixels"] > 15:
+                return observed
+            time.sleep(0.03)
+        raise RuntimeError("No visible shot-release flash within 2.5 seconds")
+
+    for mode_key, mode in [("1", "wasd"), ("2", "click")]:
+        prefix = "18-combat-" + mode
+        desktop.key(mode_key)
+        desktop.key("R", 0.03, pause=0.03)
+        initial = record(f"Restart in {mode}; inspect full health and fresh wind-up", prefix + "-reset")
+        require(initial["enemies"]["A"]["health_pixels"] > 30, "Fresh enemy health bar is not visible")
+        # Cancel the first wind-up using actual movement input, then observe that
+        # it deals no damage before the preserved interval permits another shot.
+        if mode == "wasd":
+            desktop.key("D", 0.12, pause=0.05)
+        else:
+            desktop.click(600, 447, right=True)
+            time.sleep(0.08)
+        cancelled = record("Move during wind-up; health stays full", prefix + "-cancel")
+        require(cancelled["enemies"]["A"]["health_pixels"] >= initial["enemies"]["A"]["health_pixels"] - 3,
+                "Unreleased cancelled shot damaged the enemy")
+
+        desktop.key("R", 0.03, pause=0.03)
+        desktop.click(656, 325)
+        selected = record("Left-click farther enemy B while A is nearer", prefix + "-select-b")
+        require(selected["enemies"]["B"]["selection_pixels"] > 30, "Left-click did not select enemy B")
+        require(selected["enemies"]["A"]["selection_pixels"] < 10, "Nearest enemy A remained selected")
+        released = wait_for_release(prefix)
+        require(released["enemies"]["B"]["selection_pixels"] > 30, "Target B was not retained through release")
+        if mode == "wasd":
+            desktop.key("D", 0.2, pause=0.05)
+        else:
+            desktop.click(603, 447, right=True)
+            time.sleep(0.1)
+        moved = record("Move after release; projectile still damages B", prefix + "-step-after-release")
+        require(moved["x"] > released["x"] + 10, "Hero could not reposition after release")
+        require(moved["enemies"]["B"]["health_pixels"] < selected["enemies"]["B"]["health_pixels"] - 5,
+                "Committed shot did not visibly reduce B's health")
+        require(moved["enemies"]["A"]["health_pixels"] >= selected["enemies"]["A"]["health_pixels"] - 3,
+                "Explicit targeting damaged the nearer enemy instead")
+        desktop.key("R", 0.03, pause=0.03)
+        reset = record("Restart restores health and clears the old selection and shot", prefix + "-restart")
+        require(reset["enemies"]["B"]["health_pixels"] >= selected["enemies"]["B"]["health_pixels"] - 3,
+                "Restart failed to restore enemy health")
+        require(abs(reset["x"] - initial["x"]) < 3 and abs(reset["y"] - initial["y"]) < 3,
+                "Combat restart failed to restore the hero")
 
 
 def main() -> int:

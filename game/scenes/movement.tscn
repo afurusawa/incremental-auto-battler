@@ -180,16 +180,23 @@ theme_override_constants/separation = 5
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.7, 0.28, 1)
 theme_override_font_sizes/font_size = 14
-text = "FIRST PLAYABLE  /  01  /  MOVEMENT"
+text = "FIRST PLAYABLE  /  02  /  BASIC ATTACKS"
 
 [node name="Title" type="Label" parent="HUD/Root/Header"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 32
-text = "Find your footing"
+text = "Shoot. Step. Repeat."
 
 [node name="Subtitle" type="Label" parent="HUD/Root/Header"]
 layout_mode = 2
-text = "One hero. Open ground. Try both ways to move."
+text = "7.5m range  /  0.4s wind-up  /  1.2s attack interval  /  25 damage"
+
+[node name="Combat" type="Label" parent="HUD/Root/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.78, 0.28, 1)
+theme_override_font_sizes/font_size = 18
+text = "STOP to fire  /  LEFT-CLICK a red enemy to choose your target"
 
 [node name="Controls" type="PanelContainer" parent="HUD/Root"]
 layout_mode = 0
