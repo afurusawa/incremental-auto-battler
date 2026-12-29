@@ -33,7 +33,7 @@ The hero starts with two fixed active abilities in both movement modes:
 
 Selecting an ability shows a preview of its affected area. Left-click confirms its placement instead of selecting a basic attack target. Pressing the ability key alone does not cast it.
 
-Escape or right-click cancels targeting without consuming a cooldown. In right-click movement mode, that right-click also gives the normal movement order. When abilities arrive, their preview and A attack-move are mutually exclusive; the newest command replaces the other without spending a cooldown.
+Escape or right-click cancels targeting without consuming a cooldown. In right-click movement mode, that right-click also gives the contextual command: a ground move or a direct enemy attack using the shared picking rule. When abilities arrive, their preview and A attack-move are mutually exclusive; the newest command replaces the other without spending a cooldown. A remains left movement in WASD. During an ability preview, clicking a unit body or enlarged footprint confirms placement at the pointer's ground location instead of inspecting or targeting the unit.
 
 An out-of-range location is visibly invalid. Clicking there keeps the preview open, consumes no cooldown, and does not make the hero walk into casting range.
 
@@ -113,7 +113,7 @@ Blocked by: checkpoint 2, Attack and move in both control modes.
 
 Deliver both bases, scheduled melee waves, readable autonomous troop fighting, base damage, victory and defeat, and hero defeat and respawn. The hero can pass through troops and participate through its basic attacks. The enemy ranged attacker and active abilities arrive in later checkpoints.
 
-Completion evidence: troops spawn, fight, advance, and damage a base; a base can be destroyed; the hero can die and return while the battle continues; and restarting restores the full battle. Automated scenarios cover the same rules used by the scene.
+Completion evidence: troops spawn, fight, advance, and damage a base; a base can be destroyed; the hero can die and return while the battle continues; and restarting restores the full battle. Carry mode-specific targeting, crowded-unit picking, allied inspection, and wind-up tuning into the lane scene. Automated scenarios cover the same rules used by the scene.
 
 ### 4. Aim and cast burst
 
@@ -121,7 +121,7 @@ Blocked by: checkpoint 2, Attack and move in both control modes.
 
 Deliver Q selection, affected-area preview, left-click confirmation, cancellation, invalid-range feedback, damage, and cooldowns. Preserve movement while targeting and casting, including right-click cancellation and movement in right-click mode.
 
-Completion evidence: visibly damage a group of enemies, aim while moving in both modes, cancel without spending a cooldown, and click outside range without casting or automatically walking. Verify both the battle-rule results and the actual pointer and keyboard interactions.
+Completion evidence: visibly damage a group of enemies, aim while moving in both modes, cancel without spending a cooldown, and click outside range without casting or automatically walking. Check Q/A replacement, ground placement over a unit footprint, contextual right-click cancellation, and numeric wind-up editing without accidental gameplay commands. Verify both the battle-rule results and the actual pointer and keyboard interactions.
 
 ### 5. Protect allied troops with rally
 
@@ -129,7 +129,7 @@ Blocked by: checkpoint 3, Fight a complete lane battle, and checkpoint 4, Aim an
 
 Deliver E selection and targeting through the same interaction as burst, with clear temporary protection on affected allied troops.
 
-Completion evidence: a repeatable damage scenario shows protected troops taking less damage during rally's effect and normal damage afterward. In the running battle, the user can place rally on allies and see the protected group.
+Completion evidence: a repeatable damage scenario shows protected troops taking less damage during rally's effect and normal damage afterward. In the running battle, the user can place rally on allies and see the protected group. Verify Q/E/A replacement, placing rally over an ally's footprint versus ordinary inspection, and contextual right-click cancellation.
 
 ### 6. Dodge the enemy ranged threat
 
@@ -137,7 +137,7 @@ Blocked by: checkpoint 3, Fight a complete lane battle.
 
 Deliver the single enemy ranged attacker, its marked attack area and warning, damage, and replacement on a later wave if killed.
 
-Completion evidence: the hero can leave the marked area before impact and avoid damage, remaining in it can cause damage, and killing the attacker allows one replacement on a later wave. Verify that replacements do not accumulate into multiple living ranged attackers.
+Completion evidence: the hero can leave the marked area before impact and avoid damage, remaining in it can cause damage, and killing the attacker allows one replacement on a later wave. Verify that replacements do not accumulate into multiple living ranged attackers. Check the new attacker's enlarged click area in crowds and WASD attacks while dodging. Hero wind-up tuning must remain separate from enemy warning timing.
 
 ### 7. Compare controls and demonstrate hero influence
 
@@ -145,7 +145,7 @@ Blocked by: checkpoint 5, Protect allied troops with rally, and checkpoint 6, Do
 
 Deliver the integrated few-minute battle with readable feedback, adjustable numerical balance, and repeatable restarts for comparison. Human playtesting compares both movement modes and useful hero intervention against little or no intervention.
 
-Completion evidence: record the user's observations of targeting, pursuit, attack-move, dodging, and troop support. Preserve paired battle observations showing whether intervention changes troop survival, base damage, or the result. Separate automated results, rendered interaction evidence, and human judgement. A lasting movement preference can remain open if roughness prevents a fair comparison; record why and what needs another test.
+Completion evidence: record the user's observations of targeting, pursuit, attack-move, crowded-unit selection, wind-up responsiveness, dodging, and troop support. Record the selected wind-up and use the same value for paired mode/intervention comparisons; trials at other values are separate comparisons. Preserve paired battle observations showing whether intervention changes troop survival, base damage, or the result. Separate automated results, engine-injected input and rendered captures, native desktop verification, and human judgement. A lasting movement preference can remain open if roughness prevents a fair comparison; record why and what needs another test.
 
 This final checkpoint includes human judgement. Automated checks can establish rule correctness, but cannot declare the movement comfortable or the battle worth developing further.
 
