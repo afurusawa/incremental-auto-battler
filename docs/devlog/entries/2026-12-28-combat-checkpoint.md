@@ -36,6 +36,8 @@ Inspection of early screenshots showed that the health text was too small, so it
 
 Headless checks also covered a fresh project launch, script compilation, and HUD layout at three window sizes. Repository setup and local toolchain checks passed separately. Those results establish working rules and input paths, not a preference between movement styles. Human playtesting has not been performed, and performance has not been measured. Troop waves, bases, and active abilities remain later checkpoints.
 
+Two independent reviews checked repository standards and the issue requirements. They found a duplicated verification helper and a gap in the restart test: moving before restart had already cancelled its pending wind-up. Both were corrected. An isolated scratch copy with the wind-up reset deliberately removed now fails that scenario, proving the corrected test catches the regression. The production rules still pass all 112 checks. A second complete rendered run also passed, preserving 58 screenshots under `.scratch/verify-game/20261229T015125080038Z/` and closing its owned process.
+
 ## Notes to fill in
 
 - Does the gold flash make the safe movement moment clear without reading the text?

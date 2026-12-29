@@ -238,6 +238,11 @@ class Desktop:
         return hero
 
 
+def require(condition: bool, message: str) -> None:
+    if not condition:
+        raise RuntimeError(message)
+
+
 def journey(desktop: Desktop, evidence: Path, events: list[dict]) -> None:
     def record(action: str, name: str) -> dict:
         shot = evidence / (name + ".png")
@@ -249,10 +254,6 @@ def journey(desktop: Desktop, evidence: Path, events: list[dict]) -> None:
 
     def same(left: dict, right: dict) -> bool:
         return abs(left["x"] - right["x"]) < 3 and abs(left["y"] - right["y"]) < 3
-
-    def require(condition: bool, message: str) -> None:
-        if not condition:
-            raise RuntimeError(message)
 
     start = record("Launch to READY with WASD selected", "01-ready")
     desktop.key("D", 0.25)
@@ -303,10 +304,6 @@ def journey(desktop: Desktop, evidence: Path, events: list[dict]) -> None:
 
 
 def combat_journey(desktop: Desktop, record) -> None:
-    def require(condition: bool, message: str) -> None:
-        if not condition:
-            raise RuntimeError(message)
-
     def wait_for_release(prefix: str) -> dict:
         deadline = time.monotonic() + 2.5
         frame = 0

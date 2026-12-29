@@ -146,7 +146,10 @@ func test_restart_clears_combat() -> bool:
 			battle.restart(mode)
 			battle.select_target(1)
 			battle.advance(restart_time)
-			move(battle, Vector2.RIGHT, 0.01)
+			# Preserve an active wind-up in the first case. Moving would cancel it
+			# before restart, masking a reset regression.
+			if restart_time >= 0.4:
+				move(battle, Vector2.RIGHT, 0.01)
 			battle.restart(mode)
 			check(battle.target_id == -1 and battle.shots.is_empty() and battle.release_at < 0.0, "restart clears selection, flight, and wind-up")
 			check(battle.shots_released == 0 and battle.elapsed == 0.0 and battle.next_attack_at == 0.0, "restart clears attack timing and release history")
