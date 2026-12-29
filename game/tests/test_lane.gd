@@ -10,6 +10,7 @@ func _initialize() -> void:
 		&"test_hero_defeat_and_respawn_while_waves_continue",
 		&"test_hero_orders_damage_base_and_finish_battle", &"test_army_defeat_and_complete_restart",
 		&"test_hero_commands_against_troops_and_open_movement",
+		&"test_committed_projectile_lands_during_hero_respawn",
 	]:
 		if call(test) != true:
 			failed += 1
@@ -35,6 +36,31 @@ func test_scheduled_waves() -> bool:
 	check(battle.units.size() == 9, "no extra wave before twelve seconds")
 	battle.advance(0.2)
 	check(battle.units.size() == 15, "both bases repeat their waves every ten seconds")
+	return true
+
+func test_committed_projectile_lands_during_hero_respawn() -> bool:
+	var battle := BattleRules.new()
+	battle.tuning.first_wave_at = 10000.0
+	battle.restart(BattleRules.Mode.WASD)
+	battle.units.append(BattleRules.Unit.new("Target", BattleRules.Team.ENEMY, Vector2.ZERO))
+	battle.click_unit(3)
+	battle.advance(0.2)
+	check(battle.shots_released == 1 and battle.units[3].health == 100,
+		"hero releases a projectile that is still in flight")
+	var attacker := BattleRules.Unit.new("Attacker", BattleRules.Team.ENEMY, battle.hero_position, 80, "Melee", BattleRules.Kind.MELEE)
+	attacker.damage = 10
+	attacker.attack_range = 1.25
+	attacker.attack_interval = 1.2
+	battle.units.append(attacker)
+	battle.hero_unit.health = 1
+	battle.advance(0.01)
+	check(battle.hero_unit.health == 0 and battle.respawn_at > battle.elapsed,
+		"enemy melee defeats the hero before the projectile impact")
+	check(battle.shots.size() == 1 and battle.release_at < 0.0,
+		"hero defeat clears preparation but preserves an already committed projectile")
+	battle.advance(0.2)
+	check(battle.units[3].health == 75 and battle.hero_unit.health == 0,
+		"committed damage resolves while the hero waits to respawn")
 	return true
 
 func test_hero_commands_against_troops_and_open_movement() -> bool:
@@ -160,11 +186,13 @@ func test_autonomous_melee_and_base_damage() -> bool:
 	var battle := BattleRules.new()
 	battle.tuning.wave_interval = 1000.0
 	battle.restart(BattleRules.Mode.WASD)
-	battle.advance(7.0)
+	battle.advance(2.1)
+	battle.units[3].unit_type = "Foot soldier"
+	battle.advance(4.9)
 	check(battle.units[3].position.y < 2.0 and battle.units[6].position.y > -2.0,
 		"troops advance toward the opposing army without hero orders")
 	check(battle.units[3].health < 80 and battle.units[6].health < 80,
-		"both sides automatically exchange melee damage")
+		"both sides exchange melee damage even after an inspector type label changes")
 	check(battle.units[3].position.distance_to(battle.units[4].position) > 0.8,
 		"troops keep separate readable positions")
 	check(battle.shots_released == 0 and battle.attack_target_id == -1,

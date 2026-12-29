@@ -4,6 +4,7 @@ extends RefCounted
 
 enum Mode { WASD, RIGHT_CLICK }
 enum Team { ALLY, ENEMY }
+enum Kind { UNIT, BASE, HERO, MELEE }
 enum Order { NONE, MOVE, WASD_TARGET, DIRECT_TARGET, ATTACK_MOVE }
 enum Outcome { PLAYING, VICTORY, DEFEAT }
 
@@ -24,7 +25,9 @@ const TICK: float = 1.0 / 120.0
 
 class Unit extends RefCounted:
 	var display_name: String
+	## Inspector label; gameplay behavior is determined by kind.
 	var unit_type: String
+	var kind: Kind
 	var team: int
 	var position: Vector2
 	var health: int
@@ -44,9 +47,11 @@ class Unit extends RefCounted:
 		point: Vector2,
 		starting_health: int = 100,
 		type_name: String = "Unit",
+		unit_kind: Kind = Kind.UNIT,
 	) -> void:
 		display_name = unit_name
 		unit_type = type_name
+		kind = unit_kind
 		team = unit_team
 		position = point
 		health = starting_health
@@ -98,7 +103,7 @@ func _init() -> void:
 
 func restart(chosen_mode: Mode) -> void:
 	mode = chosen_mode
-	hero_unit = Unit.new("Hero", Team.ALLY, START, tuning.hero_health, "Hero")
+	hero_unit = Unit.new("Hero", Team.ALLY, START, tuning.hero_health, "Hero", Kind.HERO)
 	hero_unit.damage = DAMAGE
 	hero_unit.attack_range = ATTACK_RANGE
 	hero_unit.attack_interval = ATTACK_INTERVAL
@@ -107,8 +112,8 @@ func restart(chosen_mode: Mode) -> void:
 	destination = START
 	has_destination = false
 	units = [
-		Unit.new("Home base", Team.ALLY, Vector2(0, 7), tuning.base_health, "Base"),
-		Unit.new("Enemy base", Team.ENEMY, Vector2(0, -7), tuning.base_health, "Base"),
+		Unit.new("Home base", Team.ALLY, Vector2(0, 7), tuning.base_health, "Base", Kind.BASE),
+		Unit.new("Enemy base", Team.ENEMY, Vector2(0, -7), tuning.base_health, "Base", Kind.BASE),
 		hero_unit,
 	]
 	next_wave_at = tuning.first_wave_at
@@ -232,9 +237,11 @@ func _move(seconds: float) -> void:
 			order = Order.NONE
 
 func _update_combat() -> void:
-	if not _hero_can_act():
+	if outcome != Outcome.PLAYING:
 		return
 	_resolve_impacts()
+	if not _hero_can_act():
+		return
 	if inspected_unit_id >= 0 and not _is_unit_visible(inspected_unit_id):
 		inspected_unit_id = -1
 	if order == Order.WASD_TARGET and not _is_living_enemy(attack_target_id):
@@ -322,7 +329,7 @@ func _spawn_wave() -> void:
 			var x: float = (index - (tuning.wave_size - 1) / 2.0) * 2.4
 			var unit := Unit.new(
 				"%s %d.%d" % ["Guard" if team == Team.ALLY else "Raider", waves_spawned, index + 1],
-				team, Vector2(x, 6.4 if team == Team.ALLY else -6.4), tuning.troop_health, "Melee",
+				team, Vector2(x, 6.4 if team == Team.ALLY else -6.4), tuning.troop_health, "Melee", Kind.MELEE,
 			)
 			unit.damage = tuning.troop_damage
 			unit.attack_range = tuning.melee_range
@@ -336,7 +343,7 @@ func _advance_troops(seconds: float) -> void:
 	var positions: Dictionary[int, Vector2] = {}
 	for index: int in units.size():
 		var troop: Unit = units[index]
-		if troop.unit_type != "Melee" or troop.health <= 0:
+		if troop.kind != Kind.MELEE or troop.health <= 0:
 			continue
 		var target_id: int = _troop_target(troop)
 		if target_id < 0:
@@ -354,7 +361,7 @@ func _advance_troops(seconds: float) -> void:
 		var separation := Vector2.ZERO
 		for other_id: int in units.size():
 			var other: Unit = units[other_id]
-			if other_id == index or other.unit_type != "Melee" or other.team != troop.team or other.health <= 0:
+			if other_id == index or other.kind != Kind.MELEE or other.team != troop.team or other.health <= 0:
 				continue
 			var offset: Vector2 = troop.position - other.position
 			var gap: float = offset.length()
@@ -375,7 +382,7 @@ func _troop_target(troop: Unit) -> int:
 		var candidate: Unit = units[index]
 		if candidate.team == troop.team or candidate.health <= 0 or not candidate.visible:
 			continue
-		if candidate.unit_type == "Base":
+		if candidate.kind == Kind.BASE:
 			base_id = index
 			continue
 		var distance: float = troop.position.distance_to(candidate.position)
@@ -390,7 +397,7 @@ func _hero_can_act() -> bool:
 func _update_battle_state() -> void:
 	for index: int in units.size():
 		var unit: Unit = units[index]
-		if unit.unit_type == "Base" and unit.health <= 0:
+		if unit.kind == Kind.BASE and unit.health <= 0:
 			# If both bases fall together, losing the home base takes precedence.
 			if unit.team == Team.ALLY:
 				outcome = Outcome.DEFEAT
@@ -398,6 +405,7 @@ func _update_battle_state() -> void:
 			outcome = Outcome.VICTORY
 	if outcome != Outcome.PLAYING:
 		_clear_hero_actions()
+		shots.clear()
 		return
 	if hero_unit.health <= 0 and respawn_at < 0.0:
 		respawn_at = elapsed + tuning.respawn_delay
@@ -412,5 +420,4 @@ func _update_battle_state() -> void:
 func _clear_hero_actions() -> void:
 	_clear_attack_order()
 	_steering = Vector2.ZERO
-	shots.clear()
 	inspected_unit_id = -1

@@ -14,7 +14,7 @@ Blue capsules are allies, red capsules are enemies, and the cyan capsule is the 
 
 The hero retains WASD targeting while moving, direct right-click pursuit, and A-click attack-move. No idle hero target is acquired automatically. The live wind-up setting remains shared across modes and restarts. Wind-up is the preparation before a shot leaves the hero; the interval between attack starts stays fixed at 1.2 seconds.
 
-Destroying the enemy base displays victory. Losing the home base displays defeat. Either result stops the battle until restart. Hero defeat instead starts a four-second **respawn**, an automatic return at home with full health. The hero's previous movement, attacks, and pending shots are cleared, while the army, wave schedule, and battle clock keep going.
+Destroying the enemy base displays victory. Losing the home base displays defeat. Either result stops the battle until restart. Hero defeat instead starts a four-second **respawn**, an automatic return at home with full health. Previous movement and uncommitted attack preparation are cleared; released projectiles still land. The army, wave schedule, and battle clock keep going.
 
 ![Native input moves the hero into the enemy wave. At nine seconds the hero has zero health and a respawn countdown, while troops continue fighting.](../images/2026-12-29-lane-hero-defeated.png)
 
@@ -26,7 +26,7 @@ The starting values are provisional: 900 base health, 150 hero health, and 80 tr
 
 Automated shared-rule scenarios cover scheduled waves, troop advance and melee damage, surviving troops attacking bases, all three hero attack commands against troops and bases, passing through allies, hero defeat/respawn, continuing time, victory/defeat, and complete restart. The earlier command scenarios run against a quiet fixture so lane balance does not change their meaning. Additional checks use the actual scene for crowded picking, HUD layout, input translation, results, and restart. The layout check includes the inspector's expanded combat-stat row at all supported test sizes.
 
-The final suite passed 108 inherited command assertions, 36 lane assertions, 10 picking assertions, and 10 scene assertions, plus layout checks at 960x600, 1152x720, and 1600x720. Fresh launch, repository setup, local toolchain, and scene/resource checks also passed. Run logs are under `.scratch/game-tests/20261229T230705099032Z/`.
+The suite passed 108 inherited command assertions, 40 lane assertions, 10 picking assertions, and 10 scene assertions, plus layout checks at 960x600, 1152x720, and 1600x720. Fresh launch, repository setup, local toolchain, and scene/resource checks also passed. Final full-suite logs are under `.scratch/game-tests/20261229T231101826303Z/`; the failing committed-projectile regression and its passing fix are under `.scratch/issue-4/`.
 
 The native Windows journey passed and preserved 60 screenshots in `.scratch/verify-game/20261229T230259708271Z/`, along with actions, a clean engine log, and a result recording process cleanup. I inspected target/release feedback, allied troop inspection, the respawn countdown and full-health return, base inspection, and wind-up retention across modes. This journey uses real keyboard and mouse input and does not set battle state.
 
@@ -35,6 +35,8 @@ Separate rendered fixtures passed in `.scratch/verify-game/20261229T230538488241
 ![A controlled rendered fixture destroys an enemy base with one remaining hero hit and shows victory. This is outcome verification, not an unmodified playthrough.](../images/2026-12-29-lane-victory-fixture.png)
 
 The first rendered passes exposed overlapping troop labels, a partly obscured home base, and a base body that hid its target marker. The labels were shortened, bases moved into view, and the base marker made visible. An expanded inspector layout check also caught overlap with the tuning panel; a small layout adjustment passed at all three tested sizes. The native helper needed a READY wait, moving-troop detection, and a way to capture the intentionally hidden defeated hero. Failed attempts remain in scratch alongside passing evidence.
+
+Independent code reviews then caught two problems: hero defeat discarded projectiles that had already left the hero, and a picking test forced a private drawing method instead of letting the scene update normally. A new failing scenario reproduced the lost committed damage; the fix lets shots finish during respawn while clearing uncommitted preparation. Picking tests now wait for ordinary frames. A small typed unit kind also separates gameplay identity from the inspector's editable type label, so renaming that label cannot disable troop combat or base outcomes.
 
 No human playtest or performance measurement took place. Automated input cannot decide whether the crowd is readable enough, whether the hero's influence is satisfying, or which control mode feels better. Burst, rally, and the enemy ranged warning remain later checkpoints. Ability cooldown continuation during respawn must be checked when abilities exist.
 

@@ -252,7 +252,7 @@ func _update_battle_status() -> void:
 		headline = "HERO DEFEATED / Respawn in %.1fs / Army continues" % maxf(0.0, battle.respawn_at - battle.elapsed)
 	var living: int = 0
 	for unit: BattleRules.Unit in battle.units:
-		if unit.unit_type == "Melee" and unit.health > 0:
+		if unit.kind == BattleRules.Kind.MELEE and unit.health > 0:
 			living += 1
 	battle_status.text = "%s\nHome %d / %d   |   Enemy %d / %d   |   Hero %d / %d\n%02d:%02d   Wave %d   Next in %.1fs   Troops %d" % [
 		headline, battle.units[0].health, battle.units[0].max_health,

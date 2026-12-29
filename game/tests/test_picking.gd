@@ -28,7 +28,8 @@ func press(key: Key) -> void:
 	root.push_input(event)
 	if key in [KEY_ENTER, KEY_R]:
 		Encounter.restart(scene.battle, scene.chosen_mode)
-		scene._present()
+	await physics_frame
+	await process_frame
 
 func click_at(point: Vector3, button: MouseButton = MOUSE_BUTTON_LEFT) -> void:
 	var camera: Camera3D = scene.get_node("Camera3D")
@@ -56,7 +57,7 @@ func _run() -> void:
 	scene = load("res://scenes/movement.tscn").instantiate()
 	root.add_child(scene)
 	await process_frame
-	press(KEY_ENTER)
+	await press(KEY_ENTER)
 	await physics_frame
 	await process_frame
 	# 0.8m from A's center is inside the 0.9m ring, outside the old 0.65m rectangle.
@@ -67,8 +68,8 @@ func _run() -> void:
 	await click_at(Vector3(-2.05, 0.04, 0))
 	check(scene.battle.inspected_unit_id == -1 and scene.battle.attack_target_id == 0,
 		"ground beyond the ring clears inspection while retaining WASD target")
-	press(KEY_2)
-	press(KEY_R)
+	await press(KEY_2)
+	await press(KEY_R)
 	await physics_frame
 	await click_at(Vector3(-2.2, 0.04, 0))
 	check(scene.battle.inspected_unit_id == 0 and scene.battle.attack_target_id == -1,
@@ -77,17 +78,17 @@ func _run() -> void:
 	await click_at(Vector3(-2.2, 0.04, 0), MOUSE_BUTTON_RIGHT)
 	check(scene.battle.attack_target_id == 0 and scene.battle.order == BattleRules.Order.DIRECT_TARGET,
 		"right-click near the unit issues a direct attack instead of a ground move")
-	press(KEY_R)
-	press(KEY_A)
+	await press(KEY_R)
+	await press(KEY_A)
 	await click_at(Vector3(-2.2, 0.04, 0))
 	check(scene.battle.attack_target_id == 0 and scene.battle.order == BattleRules.Order.DIRECT_TARGET,
 		"A-click uses the same enlarged target area")
 	await capture("03-a-click-footprint")
-	press(KEY_R)
+	await press(KEY_R)
 	await click_at(Vector3(-2.05, 0.04, 0), MOUSE_BUTTON_RIGHT)
 	check(scene.battle.attack_target_id == -1 and scene.battle.order == BattleRules.Order.MOVE,
 		"right-click outside the ring remains a ground movement order")
-	press(KEY_R)
+	await press(KEY_R)
 	scene.battle.units[0].position = Vector2(-0.5, -0.55)
 	scene.battle.units[1].position = Vector2.ZERO
 	await physics_frame
