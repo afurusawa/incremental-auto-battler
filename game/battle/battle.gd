@@ -5,6 +5,12 @@ extends RefCounted
 enum Mode { WASD, RIGHT_CLICK }
 enum Team { ALLY, ENEMY }
 enum Order { NONE, MOVE, WASD_TARGET, DIRECT_TARGET, ATTACK_MOVE }
+enum Outcome { PLAYING, VICTORY, DEFEAT }
+
+const LaneTuning = preload("res://battle/lane_tuning.gd")
+const ALLY_BASE: int = 0
+const ENEMY_BASE: int = 1
+const HERO: int = 2
 
 const START: Vector2 = Vector2(0, 4)
 const SPEED: float = 5.0
@@ -23,6 +29,12 @@ class Unit extends RefCounted:
 	var position: Vector2
 	var health: int
 	var max_health: int
+	var damage: int = 0
+	var attack_range: float = 0.0
+	var attack_interval: float = 0.0
+	var speed: float = 0.0
+	var next_attack_at: float = 0.0
+	var attack_until: float = 0.0
 	## Future vision systems update this shared visibility result.
 	var visible: bool = true
 
@@ -52,7 +64,13 @@ class Shot extends RefCounted:
 		destination = end
 		impact_at = impact
 
-var hero_position: Vector2 = START
+var tuning: LaneTuning = LaneTuning.new()
+var hero_unit: Unit
+var hero_position: Vector2:
+	get:
+		return hero_unit.position
+	set(value):
+		hero_unit.position = value
 var mode: Mode = Mode.WASD
 var destination: Vector2 = START
 var has_destination: bool = false
@@ -70,21 +88,33 @@ var attack_windup: float = DEFAULT_WINDUP:
 	set(value):
 		attack_windup = clampf(value, 0.0, ATTACK_INTERVAL)
 var _steering: Vector2 = Vector2.ZERO
+var next_wave_at: float = 2.0
+var waves_spawned: int = 0
+var outcome: Outcome = Outcome.PLAYING
+var respawn_at: float = -1.0
 
 func _init() -> void:
 	restart(Mode.WASD)
 
 func restart(chosen_mode: Mode) -> void:
 	mode = chosen_mode
+	hero_unit = Unit.new("Hero", Team.ALLY, START, tuning.hero_health, "Hero")
+	hero_unit.damage = DAMAGE
+	hero_unit.attack_range = ATTACK_RANGE
+	hero_unit.attack_interval = ATTACK_INTERVAL
 	hero_position = START
 	_steering = Vector2.ZERO
 	destination = START
 	has_destination = false
 	units = [
-		Unit.new("Enemy A", Team.ENEMY, Vector2(-3, 0), 100, "Raider"),
-		Unit.new("Enemy B", Team.ENEMY, Vector2(3, -1), 100, "Raider"),
-		Unit.new("Enemy C", Team.ENEMY, Vector2(0, -5), 100, "Raider"),
+		Unit.new("Home base", Team.ALLY, Vector2(0, 7), tuning.base_health, "Base"),
+		Unit.new("Enemy base", Team.ENEMY, Vector2(0, -7), tuning.base_health, "Base"),
+		hero_unit,
 	]
+	next_wave_at = tuning.first_wave_at
+	waves_spawned = 0
+	outcome = Outcome.PLAYING
+	respawn_at = -1.0
 	attack_target_id = -1
 	inspected_unit_id = -1
 	order = Order.NONE
@@ -95,11 +125,11 @@ func restart(chosen_mode: Mode) -> void:
 	release_at = -1.0
 
 func steer(direction: Vector2) -> void:
-	if mode == Mode.WASD:
+	if _hero_can_act() and mode == Mode.WASD:
 		_steering = direction.limit_length()
 
 func move_to(point: Vector2) -> void:
-	if mode != Mode.RIGHT_CLICK:
+	if not _hero_can_act() or mode != Mode.RIGHT_CLICK:
 		return
 	attack_target_id = -1
 	order = Order.MOVE
@@ -118,12 +148,12 @@ func inspect_unit(unit_id: int) -> bool:
 func click_unit(unit_id: int) -> bool:
 	if not inspect_unit(unit_id):
 		return false
-	if mode == Mode.WASD and _is_living_enemy(unit_id):
+	if _hero_can_act() and mode == Mode.WASD and _is_living_enemy(unit_id):
 		_set_attack_target(unit_id, Order.WASD_TARGET)
 	return true
 
 func direct_attack(unit_id: int) -> bool:
-	if mode != Mode.RIGHT_CLICK or not _is_visible_living_enemy(unit_id):
+	if not _hero_can_act() or mode != Mode.RIGHT_CLICK or not _is_visible_living_enemy(unit_id):
 		return false
 	inspected_unit_id = unit_id
 	has_destination = false
@@ -131,7 +161,7 @@ func direct_attack(unit_id: int) -> bool:
 	return true
 
 func attack_move(point: Vector2) -> bool:
-	if mode != Mode.RIGHT_CLICK:
+	if not _hero_can_act() or mode != Mode.RIGHT_CLICK:
 		return false
 	attack_target_id = -1
 	order = Order.ATTACK_MOVE
@@ -144,18 +174,27 @@ func clear_inspection() -> void:
 	inspected_unit_id = -1
 
 func advance(seconds: float) -> void:
-	if seconds <= 0.0:
+	if seconds <= 0.0 or outcome != Outcome.PLAYING:
 		return
+	_update_battle_state()
 	_update_combat()
 	var remaining: float = seconds
-	while remaining > 0.0000001:
+	while remaining > 0.0000001 and outcome == Outcome.PLAYING:
 		var step: float = minf(remaining, TICK)
 		_move(step)
 		elapsed += step
+		if elapsed + 0.0000001 >= next_wave_at:
+			_spawn_wave()
+			next_wave_at += tuning.wave_interval
+		_advance_troops(step)
+		_update_battle_state()
 		_update_combat()
+		_update_battle_state()
 		remaining -= step
 
 func is_moving() -> bool:
+	if not _hero_can_act():
+		return false
 	if mode == Mode.WASD:
 		return not _steering.is_zero_approx()
 	match order:
@@ -171,6 +210,8 @@ func is_attacking() -> bool:
 	return _can_attack_target()
 
 func _move(seconds: float) -> void:
+	if not _hero_can_act():
+		return
 	if mode == Mode.WASD:
 		hero_position = (hero_position + _steering * SPEED * seconds).clamp(-LIMIT, LIMIT)
 		return
@@ -191,6 +232,8 @@ func _move(seconds: float) -> void:
 			order = Order.NONE
 
 func _update_combat() -> void:
+	if not _hero_can_act():
+		return
 	_resolve_impacts()
 	if inspected_unit_id >= 0 and not _is_unit_visible(inspected_unit_id):
 		inspected_unit_id = -1
@@ -240,7 +283,7 @@ func _clear_attack_order() -> void:
 	release_at = -1.0
 
 func _can_attack_target() -> bool:
-	return order in [Order.WASD_TARGET, Order.DIRECT_TARGET, Order.ATTACK_MOVE] \
+	return _hero_can_act() and order in [Order.WASD_TARGET, Order.DIRECT_TARGET, Order.ATTACK_MOVE] \
 		and _is_visible_living_enemy(attack_target_id) and _distance_to_target() <= ATTACK_RANGE
 
 func _nearest_enemy_in_range() -> int:
@@ -271,3 +314,103 @@ func _is_visible_living_enemy(unit_id: int) -> bool:
 
 func _unit_exists(unit_id: int) -> bool:
 	return unit_id >= 0 and unit_id < units.size()
+
+func _spawn_wave() -> void:
+	waves_spawned += 1
+	for team: int in [Team.ALLY, Team.ENEMY]:
+		for index: int in tuning.wave_size:
+			var x: float = (index - (tuning.wave_size - 1) / 2.0) * 2.4
+			var unit := Unit.new(
+				"%s %d.%d" % ["Guard" if team == Team.ALLY else "Raider", waves_spawned, index + 1],
+				team, Vector2(x, 6.4 if team == Team.ALLY else -6.4), tuning.troop_health, "Melee",
+			)
+			unit.damage = tuning.troop_damage
+			unit.attack_range = tuning.melee_range
+			unit.attack_interval = tuning.troop_interval
+			unit.speed = tuning.troop_speed
+			units.append(unit)
+
+func _advance_troops(seconds: float) -> void:
+	# Resolve damage together so an earlier array entry cannot win a simultaneous exchange.
+	var damage: Dictionary[int, int] = {}
+	var positions: Dictionary[int, Vector2] = {}
+	for index: int in units.size():
+		var troop: Unit = units[index]
+		if troop.unit_type != "Melee" or troop.health <= 0:
+			continue
+		var target_id: int = _troop_target(troop)
+		if target_id < 0:
+			continue
+		var target: Unit = units[target_id]
+		var distance: float = troop.position.distance_to(target.position)
+		var point: Vector2 = troop.position
+		if distance > troop.attack_range:
+			point = point.move_toward(target.position, minf(troop.speed * seconds, distance - troop.attack_range))
+		elif elapsed + 0.0000001 >= troop.next_attack_at:
+			damage[target_id] = damage.get(target_id, 0) + troop.damage
+			troop.next_attack_at = elapsed + troop.attack_interval
+			troop.attack_until = elapsed + 0.2
+		# Gentle spacing between allies, without blocking the hero or reserving movement cells.
+		var separation := Vector2.ZERO
+		for other_id: int in units.size():
+			var other: Unit = units[other_id]
+			if other_id == index or other.unit_type != "Melee" or other.team != troop.team or other.health <= 0:
+				continue
+			var offset: Vector2 = troop.position - other.position
+			var gap: float = offset.length()
+			if gap < 1.0:
+				var direction: Vector2 = offset / gap if gap > 0.001 else Vector2.RIGHT.rotated(index * 2.4)
+				separation += direction * (1.0 - gap)
+		positions[index] = (point + separation.limit_length() * seconds * 2.0).clamp(-LIMIT, LIMIT)
+	for index: int in positions:
+		units[index].position = positions[index]
+	for index: int in damage:
+		units[index].health = maxi(0, units[index].health - damage[index])
+
+func _troop_target(troop: Unit) -> int:
+	var nearest: int = -1
+	var nearest_distance: float = tuning.acquisition_range
+	var base_id: int = -1
+	for index: int in units.size():
+		var candidate: Unit = units[index]
+		if candidate.team == troop.team or candidate.health <= 0 or not candidate.visible:
+			continue
+		if candidate.unit_type == "Base":
+			base_id = index
+			continue
+		var distance: float = troop.position.distance_to(candidate.position)
+		if distance <= nearest_distance:
+			nearest_distance = distance
+			nearest = index
+	return nearest if nearest >= 0 else base_id
+
+func _hero_can_act() -> bool:
+	return hero_unit.health > 0 and outcome == Outcome.PLAYING
+
+func _update_battle_state() -> void:
+	for index: int in units.size():
+		var unit: Unit = units[index]
+		if unit.unit_type == "Base" and unit.health <= 0:
+			# If both bases fall together, losing the home base takes precedence.
+			if unit.team == Team.ALLY:
+				outcome = Outcome.DEFEAT
+				break
+			outcome = Outcome.VICTORY
+	if outcome != Outcome.PLAYING:
+		_clear_hero_actions()
+		return
+	if hero_unit.health <= 0 and respawn_at < 0.0:
+		respawn_at = elapsed + tuning.respawn_delay
+		hero_unit.visible = false
+		_clear_hero_actions()
+	elif respawn_at >= 0.0 and elapsed + 0.0000001 >= respawn_at:
+		hero_unit.health = hero_unit.max_health
+		hero_unit.position = START
+		hero_unit.visible = true
+		respawn_at = -1.0
+
+func _clear_hero_actions() -> void:
+	_clear_attack_order()
+	_steering = Vector2.ZERO
+	shots.clear()
+	inspected_unit_id = -1

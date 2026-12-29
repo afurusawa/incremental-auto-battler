@@ -2,6 +2,7 @@ extends SceneTree
 ## Exercise real camera projection and scene input against observable orders.
 
 const BattleRules = preload("res://battle/battle.gd")
+const Encounter = preload("res://tests/encounter_fixture.gd")
 var scene: Node
 var passed: int = 0
 var failed: int = 0
@@ -25,6 +26,9 @@ func press(key: Key) -> void:
 	event = event.duplicate()
 	event.pressed = false
 	root.push_input(event)
+	if key in [KEY_ENTER, KEY_R]:
+		Encounter.restart(scene.battle, scene.chosen_mode)
+		scene._present()
 
 func click_at(point: Vector3, button: MouseButton = MOUSE_BUTTON_LEFT) -> void:
 	var camera: Camera3D = scene.get_node("Camera3D")

@@ -1,7 +1,7 @@
 config_version=5
 
 [application]
-config/name="Incremental Auto Battler - Combat"
+config/name="Incremental Auto Battler - Lane Battle"
 run/main_scene="res://scenes/movement.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 

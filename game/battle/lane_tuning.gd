@@ -1,0 +1,15 @@
+extends Resource
+## Balance values for the small solo-lane experiment. Edit on the scene's Lane Tuning resource.
+
+@export_range(1, 8, 1) var wave_size: int = 3
+@export_range(1.0, 30.0, 0.5) var wave_interval: float = 10.0
+@export_range(0.0, 30.0, 0.5) var first_wave_at: float = 2.0
+@export_range(1, 3000, 1) var base_health: int = 900
+@export_range(1, 500, 1) var hero_health: int = 150
+@export_range(1.0, 10.0, 0.5) var respawn_delay: float = 4.0
+@export_range(1, 500, 1) var troop_health: int = 80
+@export_range(1, 100, 1) var troop_damage: int = 10
+@export_range(0.2, 3.0, 0.1) var troop_interval: float = 1.2
+@export_range(0.5, 4.0, 0.1) var troop_speed: float = 1.6
+@export_range(0.5, 2.0, 0.05) var melee_range: float = 1.25
+@export_range(2.0, 8.0, 0.5) var acquisition_range: float = 5.0

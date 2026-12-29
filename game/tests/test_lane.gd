@@ -1,0 +1,177 @@
+extends SceneTree
+
+const BattleRules = preload("res://battle/battle.gd")
+var passed: int = 0
+var failed: int = 0
+
+func _initialize() -> void:
+	for test: StringName in [
+		&"test_scheduled_waves", &"test_autonomous_melee_and_base_damage",
+		&"test_hero_defeat_and_respawn_while_waves_continue",
+		&"test_hero_orders_damage_base_and_finish_battle", &"test_army_defeat_and_complete_restart",
+		&"test_hero_commands_against_troops_and_open_movement",
+	]:
+		if call(test) != true:
+			failed += 1
+			push_error("FAIL %s did not finish" % test)
+	print("Lane: %d passed, %d failed" % [passed, failed])
+	quit(1 if failed else 0)
+
+func check(condition: bool, message: String) -> void:
+	if condition:
+		passed += 1
+	else:
+		failed += 1
+		push_error("FAIL " + message)
+
+func test_scheduled_waves() -> bool:
+	var battle := BattleRules.new()
+	check(battle.units.size() == 3, "initial lane has two bases and a hero")
+	battle.advance(1.9)
+	check(battle.units.size() == 3, "no wave before the two-second opening delay")
+	battle.advance(0.2)
+	check(battle.units.size() == 9, "both bases spawn three troops at two seconds")
+	battle.advance(9.8)
+	check(battle.units.size() == 9, "no extra wave before twelve seconds")
+	battle.advance(0.2)
+	check(battle.units.size() == 15, "both bases repeat their waves every ten seconds")
+	return true
+
+func test_hero_commands_against_troops_and_open_movement() -> bool:
+	for command: int in 3:
+		var battle := BattleRules.new()
+		battle.restart(BattleRules.Mode.WASD if command == 0 else BattleRules.Mode.RIGHT_CLICK)
+		battle.advance(2.1)
+		battle.hero_position = Vector2(0, -3)
+		if command == 0:
+			battle.click_unit(7)
+			battle.click_unit(4)
+			check(battle.attack_target_id == 7 and battle.inspected_unit_id == 4,
+				"inspection of an allied troop preserves the enemy troop target")
+			battle.steer(Vector2.RIGHT)
+		elif command == 1:
+			battle.direct_attack(7)
+		else:
+			battle.attack_move(Vector2(0, -7))
+		battle.advance(0.5)
+		check(battle.units[7].health == 55, "all three hero attack commands damage a spawned enemy troop")
+	var battle := BattleRules.new()
+	battle.advance(2.1)
+	battle.hero_position = Vector2(0, 7)
+	battle.steer(Vector2.UP)
+	battle.advance(1.0)
+	check(battle.hero_position.is_equal_approx(Vector2(0, 2)), "the hero passes through allied troops without crowd blocking")
+	return true
+
+func test_hero_defeat_and_respawn_while_waves_continue() -> bool:
+	var battle := BattleRules.new()
+	battle.tuning.wave_size = 1
+	battle.tuning.wave_interval = 2.0
+	battle.tuning.first_wave_at = 0.1
+	battle.restart(BattleRules.Mode.WASD)
+	battle.advance(0.11)
+	battle.units[3].position = Vector2(-10, -8)
+	battle.units[4].position = battle.hero_position
+	battle.hero_unit.health = 1
+	battle.click_unit(4)
+	battle.steer(Vector2.RIGHT)
+	battle.advance(0.02)
+	check(battle.hero_unit.health == 0 and battle.respawn_at > battle.elapsed,
+		"enemy melee defeats the hero and starts a respawn delay")
+	check(battle.order == BattleRules.Order.NONE and battle.release_at < 0.0 and battle.shots.is_empty(),
+		"hero defeat cancels movement, attack orders and pending shots")
+	check(battle.outcome == BattleRules.Outcome.PLAYING, "hero defeat does not end the battle")
+	battle.units[4].position = Vector2(10, -8)
+	var defeated_at: float = battle.elapsed
+	battle.move_to(Vector2(10, 4))
+	battle.click_unit(4)
+	battle.advance(2.0)
+	check(battle.waves_spawned == 2 and battle.hero_unit.health == 0,
+		"wave schedule and battle clock continue during hero defeat")
+	battle.advance(2.01)
+	check(battle.elapsed > defeated_at + 4.0 and battle.hero_unit.health == 150,
+		"the hero returns at full health after four seconds")
+	check(battle.hero_position == BattleRules.START and battle.order == BattleRules.Order.NONE,
+		"respawn returns to the home base without resuming old or dead-time commands")
+	battle.hero_unit.health = 0
+	battle.advance(0.01)
+	check(battle.respawn_at > battle.elapsed, "another hero defeat has a pending respawn")
+	battle.restart(BattleRules.Mode.RIGHT_CLICK)
+	check(battle.respawn_at < 0.0 and battle.hero_unit.health == 150 and battle.elapsed == 0.0
+		and battle.units.size() == 3 and battle.waves_spawned == 0,
+		"restart during a respawn delay clears defeat, troops and the previous battle clock")
+	return true
+
+func test_hero_orders_damage_base_and_finish_battle() -> bool:
+	for command: int in 3:
+		var battle := BattleRules.new()
+		battle.tuning.first_wave_at = 10000.0
+		battle.tuning.base_health = 25
+		battle.restart(BattleRules.Mode.WASD if command == 0 else BattleRules.Mode.RIGHT_CLICK)
+		battle.hero_position = Vector2(0, -4)
+		if command == 0:
+			battle.click_unit(BattleRules.ENEMY_BASE)
+			battle.click_unit(BattleRules.ALLY_BASE)
+			check(battle.attack_target_id == BattleRules.ENEMY_BASE,
+				"allied base inspection preserves the enemy base attack target")
+			battle.steer(Vector2.RIGHT)
+		elif command == 1:
+			battle.direct_attack(BattleRules.ENEMY_BASE)
+		else:
+			battle.attack_move(Vector2(0, -8))
+		battle.advance(0.5)
+		check(battle.units[BattleRules.ENEMY_BASE].health == 0 and battle.outcome == BattleRules.Outcome.VICTORY,
+			"WASD while moving, direct pursuit, and attack-move can each destroy the enemy base")
+		var finished_at: float = battle.elapsed
+		var finished_position: Vector2 = battle.hero_position
+		battle.advance(10.0)
+		check(battle.elapsed == finished_at and battle.hero_position == finished_position,
+			"a completed battle freezes simulation until restart")
+	return true
+
+func test_army_defeat_and_complete_restart() -> bool:
+	var battle := BattleRules.new()
+	battle.tuning.base_health = 10
+	battle.tuning.wave_size = 1
+	battle.tuning.wave_interval = 1000.0
+	battle.restart(BattleRules.Mode.RIGHT_CLICK)
+	battle.hero_position = Vector2(-12, 8)
+	battle.advance(2.1)
+	battle.units[3].health = 0
+	battle.advance(20.0)
+	check(battle.units[BattleRules.ALLY_BASE].health == 0 and battle.outcome == BattleRules.Outcome.DEFEAT,
+		"an enemy troop can destroy the player's base and end the battle in defeat")
+	battle.attack_windup = 0.4
+	battle.restart(BattleRules.Mode.RIGHT_CLICK)
+	check(battle.elapsed == 0.0 and battle.waves_spawned == 0 and battle.next_wave_at == 2.0,
+		"restart restores the opening wave schedule and clock")
+	check(battle.units.size() == 3 and battle.units[0].health == 10 and battle.units[1].health == 10,
+		"restart clears every old troop and restores both bases")
+	check(battle.hero_unit.health == 150 and battle.hero_position == BattleRules.START and battle.respawn_at < 0.0,
+		"restart clears hero defeat and restores full health at home")
+	check(battle.order == BattleRules.Order.NONE and battle.attack_target_id == -1 and battle.inspected_unit_id == -1
+		and battle.release_at < 0.0 and battle.next_attack_at == 0.0 and battle.shots.is_empty(),
+		"restart clears orders, inspection, pending attacks and attack timing")
+	check(battle.attack_windup == 0.4 and battle.outcome == BattleRules.Outcome.PLAYING,
+		"restart retains live wind-up tuning and makes the battle playable again")
+	return true
+
+func test_autonomous_melee_and_base_damage() -> bool:
+	var battle := BattleRules.new()
+	battle.tuning.wave_interval = 1000.0
+	battle.restart(BattleRules.Mode.WASD)
+	battle.advance(7.0)
+	check(battle.units[3].position.y < 2.0 and battle.units[6].position.y > -2.0,
+		"troops advance toward the opposing army without hero orders")
+	check(battle.units[3].health < 80 and battle.units[6].health < 80,
+		"both sides automatically exchange melee damage")
+	check(battle.units[3].position.distance_to(battle.units[4].position) > 0.8,
+		"troops keep separate readable positions")
+	check(battle.shots_released == 0 and battle.attack_target_id == -1,
+		"automatic troop fighting never gives the idle hero an attack target")
+	for index: int in range(6, 9):
+		battle.units[index].health = 0
+	battle.advance(12.0)
+	check(battle.units[BattleRules.ENEMY_BASE].health < 900,
+		"surviving troops continue to the opposing base and damage it")
+	return true

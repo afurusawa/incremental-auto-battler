@@ -54,9 +54,17 @@ def main() -> int:
             return 1
         if not re.search(r"^Results: [1-9][0-9]* passed, 0 failed$", output, re.M):
             return 1
+        lane = run(binary, ["--script", "res://tests/test_lane.gd"], evidence / "lane.log")
+        if (lane.returncode or ERROR.search(lane.stdout)
+                or not re.search(r"^Lane: [1-9][0-9]* passed, 0 failed$", lane.stdout, re.M)):
+            return 1
         picking = run(binary, ["--script", "res://tests/test_picking.gd"], evidence / "picking.log")
         if (picking.returncode or ERROR.search(picking.stdout)
                 or not re.search(r"^Picking: [1-9][0-9]* passed, 0 failed$", picking.stdout, re.M)):
+            return 1
+        lane_scene = run(binary, ["--script", "res://tests/test_lane_scene.gd"], evidence / "lane-scene.log")
+        if (lane_scene.returncode or ERROR.search(lane_scene.stdout)
+                or not re.search(r"^Lane scene: [1-9][0-9]* passed, 0 failed$", lane_scene.stdout, re.M)):
             return 1
         layout = run(binary, ["--script", "res://tests/test_layout.gd"], evidence / "layout.log")
         if layout.returncode or ERROR.search(layout.stdout + layout.stderr):

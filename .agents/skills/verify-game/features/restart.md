@@ -1,6 +1,6 @@
 # Repeatable restart
 
-Restore the hero to the gold starting ring and clear old movement orders, damage, targets, shots, and attack timing while applying the explicitly selected mode to the fresh attempt.
+Restore the hero to the gold starting ring and rebuild the entire lane while applying the chosen mode. Remove troops, base damage, hero defeat/respawn, outcome, clock, wave timing, orders, inspection, and pending attacks. Preserve the session's wind-up value.
 
 ## Sub-features
 
@@ -21,10 +21,11 @@ Preconditions: use the foreground owned 1152x720 window from the movement recipe
 - Button reset: after WASD movement, choose Right-click and click Restart at 1040,622. `08-button-restart.png` shows the hero back at the gold ring, with Right-click active.
 - Pending order: right-click the ground at 850,260. `10-ground-click.png` shows the hero moving toward the visible destination.
 - Keyboard reset: press R before arrival. `11-key-restart.png` shows the starting position.
-- Stale-order rejection: wait three seconds. `12-no-stale-order.png` must match the starting hero position and show no pending ring.
+- Stale-order rejection: wait 4.3 seconds for the first wave to pass the ring. `12-no-stale-order.png` must match the starting hero position and show no pending destination.
 - Mode retention: right-click ground at 390,300. `13-arrive.png` proves the chosen Right-click mode still works; `14-stopped.png` proves arrival stops movement.
 - Enter reset: press 1 and Enter. `15-key-select-wasd.png` shows the starting position with WASD active. Hold D to prove the new mode works.
-- Combat reset: follow [the combat recipe](combat.md). Its `18-combat-*-restart.png` frames show all enemies at 100/100, the hero at its start, and no attack target. The shared-rule scenarios separately check clearing pending attacks, projectiles, and timing. The selected wind-up tuning value is preserved across restarts.
+- Combat reset: follow [the combat recipe](combat.md). Its `18-combat-*-restart.png` frames show full 900-health bases, the full 150-health hero at home, Wave 0, no troops, and no attack target. Shared-rule checks establish clearing pending attacks and timing. Wind-up remains selected.
+- Result and respawn reset: controlled scene fixtures cover restart after victory and defeat, plus hero defeat and respawn without restarting the battle. Shared-rule scenarios cover restart during a pending respawn.
 
 ## Gotchas
 
