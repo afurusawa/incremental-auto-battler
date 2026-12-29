@@ -24,7 +24,7 @@ Preconditions: use the foreground owned 1152x720 window from the movement recipe
 - Stale-order rejection: wait three seconds. `12-no-stale-order.png` must match the starting hero position and show no pending ring.
 - Mode retention: right-click ground at 390,300. `13-arrive.png` proves the chosen Right-click mode still works; `14-stopped.png` proves arrival stops movement.
 - Enter reset: press 1 and Enter. `15-key-select-wasd.png` shows the starting position with WASD active. Hold D to prove the new mode works.
-- Combat reset: follow [the combat recipe](combat.md). Its `18-combat-*-restart.png` frames show all enemies at 100/100, the hero at its start, and a fresh automatic selection of A. The shared-rule scenarios separately check clearing wind-up, projectiles, and timing.
+- Combat reset: follow [the combat recipe](combat.md). Its `18-combat-*-restart.png` frames show all enemies at 100/100, the hero at its start, and no attack target. The shared-rule scenarios separately check clearing pending attacks, projectiles, and timing. The selected wind-up tuning value is preserved across restarts.
 
 ## Gotchas
 

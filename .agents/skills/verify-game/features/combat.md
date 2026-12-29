@@ -1,6 +1,6 @@
 # Targeting, inspection, and attack orders
 
-The hero has the same 7.5 metre attack range, 0.4-second wind-up, 1.2-second minimum interval, and 25 damage in both movement modes. A committed release flashes gold and sends a visible projectile. A gold ring marks the current attack target; a blue ring marks a unit inspected without targeting it.
+The hero has the same 7.5 metre attack range, default 0.15-second wind-up, 1.2-second interval between attack starts, and 25 damage in both movement modes. A committed release flashes gold and sends a visible projectile. A gold ring marks the current attack target; a blue ring marks a unit inspected without targeting it.
 
 ## Sub-features
 
@@ -13,6 +13,7 @@ The hero has the same 7.5 metre attack range, 0.4-second wind-up, 1.2-second min
 - `combat-a-click-enemy`: A then left-clicking an enemy issues a direct attack order.
 - `combat-cadence`: moving or changing orders cannot shorten the 1.2-second interval; WASD movement does not cancel wind-up.
 - `combat-restart`: restart restores health and clears targets, inspection, pending shots, orders, and timing.
+- `combat-windup-tuning`: the Wind-up field accepts 0.00–1.20 seconds in 0.01-second steps. Changes affect new attacks, preserve pending releases, and remain selected across restarts and mode changes during the session. Reset or reopening the game restores 0.15s.
 
 ## How to get to it (user POV)
 
@@ -30,6 +31,7 @@ Preconditions: the owned game window is foreground, has a 1152x720 client area, 
 - Attack-move: press A, then left-click ground at `(800, 205)`. The route engages the nearest enemy already in range. Press A and click Enemy B to give a direct order.
 - Cancel: press A, then Escape. The armed command clears and the active target remains. Press A again, then right-click ground; the armed command clears and the hero follows the new movement order.
 - Restart: press R. Health and hero position return to their initial values and old orders do not resume.
+- Wind-up tuning: move in WASD, click the field at `(1000, 300)`, select all and enter `0.4`. Enter confirms the edit without restarting or steering. The `19-windup-*.png` frames show 0.40s in the field and header after R and after switching modes. Click `(990, 350)` to reset to 0.15s. Inspect field and header text in screenshots; shared-rule tests separately establish precise release timing.
 
 ## Gotchas
 

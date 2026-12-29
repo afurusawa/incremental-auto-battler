@@ -2,6 +2,8 @@
 
 > Reconstructed from the user's issue request, later control clarifications, and the automated and rendered checks completed on 2026-12-28. No human playtest has been done.
 
+The wind-up was subsequently shortened to 0.15 seconds and made adjustable; see [the December 29 tuning entry](2026-12-29-windup-tuning.md). The timings and evidence below record the earlier checkpoint.
+
 ## The question
 
 How can the hero attack without forcing the player to stop moving and fire in little steps? That matters because the player needs to steer and make combat choices while the rest of the army will eventually fight on its own.

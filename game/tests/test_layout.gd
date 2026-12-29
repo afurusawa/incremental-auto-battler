@@ -23,6 +23,12 @@ func _run() -> void:
 		if viewport.gui_get_focus_owner() == null:
 			failed += 1
 			push_error("No starting keyboard focus at %s" % size)
+		var tuning: Control = scene.get_node("HUD/Root/AttackTuning")
+		for panel_path: String in ["HUD/Root/Inspector", "HUD/Root/Controls"]:
+			var panel: Control = scene.get_node(panel_path)
+			if tuning.get_global_rect().intersects(panel.get_global_rect()):
+				failed += 1
+				push_error("Attack tuning overlaps %s at %s" % [panel.name, size])
 		viewport.free()
 	print("Layout: %d failed" % failed)
 	quit(1 if failed else 0)

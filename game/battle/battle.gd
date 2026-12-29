@@ -11,7 +11,7 @@ const SPEED: float = 5.0
 const LIMIT: Vector2 = Vector2(13, 9)
 const ATTACK_RANGE: float = 7.5
 const ATTACK_INTERVAL: float = 1.2
-const WINDUP: float = 0.4
+const DEFAULT_WINDUP: float = 0.15
 const FLIGHT_TIME: float = 0.18
 const DAMAGE: int = 25
 const TICK: float = 1.0 / 120.0
@@ -65,6 +65,10 @@ var shots_released: int = 0
 var elapsed: float = 0.0
 var next_attack_at: float = 0.0
 var release_at: float = -1.0
+## Tuning applies when the next attack starts; restart preserves this setting.
+var attack_windup: float = DEFAULT_WINDUP:
+	set(value):
+		attack_windup = clampf(value, 0.0, ATTACK_INTERVAL)
 var _steering: Vector2 = Vector2.ZERO
 
 func _init() -> void:
@@ -209,7 +213,7 @@ func _update_combat() -> void:
 			shots_released += 1
 			release_at = -1.0
 		if release_at < 0.0 and elapsed + 0.0000001 >= next_attack_at:
-			release_at = elapsed + WINDUP
+			release_at = elapsed + attack_windup
 			next_attack_at = elapsed + ATTACK_INTERVAL
 	elif release_at >= 0.0:
 		release_at = -1.0

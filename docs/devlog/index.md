@@ -8,6 +8,7 @@ Entries reconstructed from commits or verification artifacts are labeled as reco
 
 | Date | Entry | Focus |
 | --- | --- | --- |
+| 2026-12-29 | [How quickly should an attack start?](entries/2026-12-29-windup-tuning.md) | Adjustable wind-up and a fixed attack interval |
 | 2026-12-28 | [How should each control mode issue attacks?](entries/2026-12-28-combat-checkpoint.md) | Unit inspection, mode-specific target orders, and shared attack timing |
 | 2026-12-28 | [WASD or click to move?](entries/2026-12-28-movement-checkpoint.md) | What kind of control fits a hero in an automatic battle? |
 | 2026-12-27 | [Choosing Godot for agent-driven development](entries/2026-12-27-stack-and-agent-workflow.md) | Why headless testing and readable project files mattered |

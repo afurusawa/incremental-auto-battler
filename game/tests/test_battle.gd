@@ -7,6 +7,8 @@ var failed: int = 0
 
 func _initialize() -> void:
 	var tests: Array[StringName] = [
+		&"test_adjustable_windup_and_fixed_attack_interval",
+		&"test_live_windup_change_preserves_pending_attack_and_restart_setting",
 		&"test_wasd_explicit_out_of_range_target_attacks_while_moving",
 		&"test_wasd_target_persists_through_range_loss_and_death_clears_it",
 		&"test_wasd_attack_windup_survives_movement_and_target_changes_preserve_cadence",
@@ -36,6 +38,52 @@ func check(condition: bool, label: String) -> void:
 	else:
 		failed += 1
 		push_error("FAIL " + label)
+
+func test_adjustable_windup_and_fixed_attack_interval() -> bool:
+	for mode: BattleRules.Mode in [BattleRules.Mode.WASD, BattleRules.Mode.RIGHT_CLICK]:
+		for seconds: float in [0.0, 0.15, 0.4, 1.2]:
+			var battle: BattleRules = BattleRules.new()
+			check(is_equal_approx(battle.attack_windup, 0.15), "new encounter defaults to 0.15-second wind-up")
+			battle.restart(mode)
+			battle.attack_windup = seconds
+			if mode == BattleRules.Mode.WASD:
+				battle.click_unit(0)
+			else:
+				battle.attack_move(Vector2(8, 4))
+			if seconds > 0.0:
+				battle.advance(seconds - 0.01)
+				check(battle.shots_released == 0, "configured wind-up delays release until preparation ends")
+				battle.advance(0.02)
+			else:
+				battle.advance(0.01)
+			check(battle.shots_released == 1, "ready attack releases after the configured wind-up in either mode")
+			battle.advance(1.18)
+			check(battle.shots_released == 1, "shorter preparation cannot grant an early second attack")
+			battle.advance(0.03)
+			check(battle.shots_released == 2, "successive releases stay 1.2 seconds apart at a fixed wind-up")
+	return true
+
+func test_live_windup_change_preserves_pending_attack_and_restart_setting() -> bool:
+	var battle: BattleRules = BattleRules.new()
+	battle.attack_windup = 0.4
+	battle.click_unit(0)
+	battle.advance(0.1)
+	battle.attack_windup = 0.05
+	battle.advance(0.28)
+	check(battle.shots_released == 0, "editing wind-up leaves an attack already preparing on its original schedule")
+	battle.advance(0.03)
+	check(battle.shots_released == 1, "pending attack completes its original wind-up")
+	battle.advance(0.83)
+	check(battle.shots_released == 1, "editing wind-up does not reset the attack-start interval")
+	battle.advance(0.02)
+	check(battle.shots_released == 2, "next attack uses the newly selected wind-up")
+	battle.restart(BattleRules.Mode.RIGHT_CLICK)
+	check(is_equal_approx(battle.attack_windup, 0.05), "changing modes and restarting retains the tuning value")
+	battle.attack_windup = -1.0
+	check(battle.attack_windup == 0.0, "negative wind-up is limited to zero")
+	battle.attack_windup = 5.0
+	check(battle.attack_windup == BattleRules.ATTACK_INTERVAL, "wind-up cannot exceed the fixed attack interval")
+	return true
 
 func test_wasd_explicit_out_of_range_target_attacks_while_moving() -> bool:
 	var battle: BattleRules = BattleRules.new()
@@ -77,7 +125,7 @@ func test_wasd_target_persists_through_range_loss_and_death_clears_it() -> bool:
 func test_wasd_attack_windup_survives_movement_and_target_changes_preserve_cadence() -> bool:
 	var battle: BattleRules = BattleRules.new()
 	battle.click_unit(0)
-	battle.advance(0.2)
+	battle.advance(0.05)
 	battle.steer(Vector2.RIGHT)
 	battle.advance(0.45)
 	check(battle.shots_released == 1, "movement does not cancel a selected target's wind-up")
@@ -86,7 +134,7 @@ func test_wasd_attack_windup_survives_movement_and_target_changes_preserve_caden
 	battle.click_unit(1)
 	battle.advance(0.2)
 	battle.click_unit(0)
-	battle.advance(0.65)
+	battle.advance(0.55)
 	check(battle.shots_released == 1, "changing targets cannot shorten the attack interval")
 	battle.advance(0.2)
 	check(battle.shots_released == 2, "new target fires after the remaining interval and a full wind-up")
@@ -168,7 +216,7 @@ func test_right_click_order_change_preserves_attack_interval() -> bool:
 	var battle: BattleRules = BattleRules.new()
 	battle.restart(battle.Mode.RIGHT_CLICK)
 	battle.direct_attack(0)
-	battle.advance(0.2)
+	battle.advance(0.05)
 	battle.move_to(Vector2(-5, 1))
 	check(battle.shots_released == 0 and battle.next_attack_at == 1.2, "ground movement cancels an uncommitted shot without resetting attack cadence")
 	battle.direct_attack(1)
@@ -216,7 +264,7 @@ func test_attack_move_resumes_when_target_leaves_range() -> bool:
 func test_restart_clears_all_mode_specific_orders_and_inspection() -> bool:
 	var wasd: BattleRules = BattleRules.new()
 	wasd.click_unit(1)
-	wasd.advance(0.2)
+	wasd.advance(0.05)
 	wasd.steer(Vector2.RIGHT)
 	wasd.restart(wasd.Mode.WASD)
 	check(wasd.order == wasd.Order.NONE and wasd.attack_target_id == -1 and wasd.inspected_unit_id == -1, "WASD restart clears target and inspection")

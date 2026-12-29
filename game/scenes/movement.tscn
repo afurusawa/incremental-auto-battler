@@ -188,8 +188,9 @@ theme_override_font_sizes/font_size = 32
 text = "Move. Target. Attack."
 
 [node name="Subtitle" type="Label" parent="HUD/Root/Header"]
+unique_name_in_owner = true
 layout_mode = 2
-text = "7.5m range  /  0.4s wind-up  /  1.2s attack interval  /  25 damage"
+text = "7.5m range  /  0.15s wind-up  /  1.2s attack interval  /  25 damage"
 
 [node name="Combat" type="Label" parent="HUD/Root/Header"]
 unique_name_in_owner = true
@@ -206,16 +207,58 @@ anchor_right = 1.0
 offset_left = -300.0
 offset_top = 154.0
 offset_right = -28.0
-offset_bottom = 292.0
+offset_bottom = 252.0
 grow_horizontal = 0
 mouse_filter = 2
 
 [node name="Details" type="Label" parent="HUD/Root/Inspector"]
 unique_name_in_owner = true
-unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
 text = "UNIT DETAILS\nLeft-click a visible unit"
+
+[node name="AttackTuning" type="PanelContainer" parent="HUD/Root"]
+layout_mode = 0
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -300.0
+offset_top = 266.0
+offset_right = -28.0
+grow_horizontal = 0
+
+[node name="Rows" type="VBoxContainer" parent="HUD/Root/AttackTuning"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Timing" type="HBoxContainer" parent="HUD/Root/AttackTuning/Rows"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Caption" type="Label" parent="HUD/Root/AttackTuning/Rows/Timing"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 16
+text = "Wind-up"
+
+[node name="Windup" type="SpinBox" parent="HUD/Root/AttackTuning/Rows/Timing"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(120, 0)
+max_value = 1.2
+step = 0.01
+value = 0.15
+suffix = "s"
+
+[node name="ResetWindup" type="Button" parent="HUD/Root/AttackTuning/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Reset to 0.15s"
+
+[node name="Explanation" type="Label" parent="HUD/Root/AttackTuning/Rows"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "New attacks; kept on restart."
 
 [node name="Controls" type="PanelContainer" parent="HUD/Root"]
 layout_mode = 0

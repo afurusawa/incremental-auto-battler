@@ -25,6 +25,9 @@ var projectile: MeshInstance3D
 @onready var hint: Label = %Hint
 @onready var combat: Label = %Combat
 @onready var inspector: Label = %Details
+@onready var attack_stats: Label = %Subtitle
+@onready var windup: SpinBox = %Windup
+@onready var reset_windup: Button = %ResetWindup
 
 func _ready() -> void:
 	camera.look_at(Vector3.ZERO)
@@ -33,6 +36,12 @@ func _ready() -> void:
 	wasd.pressed.connect(_choose.bind(BattleRules.Mode.WASD))
 	click_mode.pressed.connect(_choose.bind(BattleRules.Mode.RIGHT_CLICK))
 	start.pressed.connect(_restart)
+	windup.max_value = BattleRules.ATTACK_INTERVAL
+	windup.value = battle.attack_windup
+	windup.value_changed.connect(_set_windup)
+	windup.get_line_edit().text_submitted.connect(_finish_windup_edit)
+	reset_windup.pressed.connect(_reset_windup)
+	_set_windup(windup.value)
 	_choose(BattleRules.Mode.WASD)
 	start.grab_focus()
 	_present()
@@ -55,6 +64,8 @@ func _restart() -> void:
 	_present()
 
 func _input(event: InputEvent) -> void:
+	if _editing_windup():
+		return
 	if not event is InputEventKey or event.is_echo():
 		return
 	if event.is_action_pressed("choose_wasd"):
@@ -72,6 +83,22 @@ func _input(event: InputEvent) -> void:
 	else:
 		return
 	get_viewport().set_input_as_handled()
+
+func _editing_windup() -> bool:
+	return windup.get_line_edit().has_focus()
+
+func _set_windup(seconds: float) -> void:
+	battle.attack_windup = seconds
+	attack_stats.text = "%.1fm range  /  %.2fs wind-up  /  %.1fs attack interval  /  %d damage" % [
+		BattleRules.ATTACK_RANGE, battle.attack_windup, BattleRules.ATTACK_INTERVAL, BattleRules.DAMAGE,
+	]
+
+func _reset_windup() -> void:
+	windup.value = BattleRules.DEFAULT_WINDUP
+	reset_windup.release_focus()
+
+func _finish_windup_edit(_text: String) -> void:
+	windup.get_line_edit().release_focus()
 
 func _add_grid() -> void:
 	var mesh := ImmediateMesh.new()
@@ -103,6 +130,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _handle_left_click(screen_point: Vector2) -> void:
+	windup.get_line_edit().release_focus()
 	var unit_id: int = _unit_at(screen_point)
 	var point: Variant = _ground_point(screen_point) if unit_id < 0 else null
 	if attack_move_armed:
@@ -121,6 +149,7 @@ func _handle_left_click(screen_point: Vector2) -> void:
 	_present()
 
 func _handle_right_click(screen_point: Vector2) -> void:
+	windup.get_line_edit().release_focus()
 	attack_move_armed = false
 	var unit_id: int = _unit_at(screen_point)
 	if unit_id >= 0:
@@ -147,7 +176,8 @@ func _ground_point(screen_point: Vector2) -> Variant:
 
 func _physics_process(delta: float) -> void:
 	if running:
-		battle.steer(Input.get_vector("move_left", "move_right", "move_forward", "move_back"))
+		var steering: Vector2 = Vector2.ZERO if _editing_windup() else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+		battle.steer(steering)
 		battle.advance(delta)
 	_present()
 

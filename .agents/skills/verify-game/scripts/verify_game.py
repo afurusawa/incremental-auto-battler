@@ -138,18 +138,25 @@ class Desktop:
         if self.user.SendInput(1, c.byref(event), c.sizeof(Input)) != 1:
             raise c.WinError(c.get_last_error())
 
-    def key(self, key: str, seconds: float = 0.1, pause: float = 0.2) -> None:
-        named_keys = {"ENTER": 0x0D, "ESC": 0x1B}
+    def key(self, key: str, seconds: float = 0.1, pause: float = 0.2, control: bool = False) -> None:
+        named_keys = {"ENTER": 0x0D, "ESC": 0x1B, "PERIOD": 0xBE}
         vk = named_keys[key.upper()] if key.upper() in named_keys else ord(key.upper())
         scan = self.user.MapVirtualKeyW(vk, 0)
         down = Input(type=1, keyboard=Keyboard(scan=scan, flags=8))
         up = Input(type=1, keyboard=Keyboard(scan=scan, flags=10))
-        self._send(down)
+        ctrl_scan = self.user.MapVirtualKeyW(0x11, 0)
         try:
+            if control:
+                self._send(Input(type=1, keyboard=Keyboard(scan=ctrl_scan, flags=8)))
+            self._send(down)
             time.sleep(seconds)
         finally:
             # Release even if focus changes, so a failed run cannot strand a held key.
-            if self.user.SendInput(1, c.byref(up), c.sizeof(Input)) != 1:
+            released = self.user.SendInput(1, c.byref(up), c.sizeof(Input)) == 1
+            if control:
+                ctrl_up = Input(type=1, keyboard=Keyboard(scan=ctrl_scan, flags=10))
+                released = (self.user.SendInput(1, c.byref(ctrl_up), c.sizeof(Input)) == 1) and released
+            if not released:
                 raise c.WinError(c.get_last_error())
         time.sleep(pause)
         if self.user.GetAsyncKeyState(vk) & 0x8000:
@@ -304,6 +311,7 @@ def journey(desktop: Desktop, evidence: Path, events: list[dict]) -> None:
     require(record("WASD button, then 2 and R choose Right-click", "17-key-select-click")["x"] > start["x"] + 10,
             "Keyboard Right-click selection did not apply")
     combat_journey(desktop, record)
+    tuning_journey(desktop, record)
 
 
 def combat_journey(desktop: Desktop, record) -> None:
@@ -387,7 +395,7 @@ def combat_journey(desktop: Desktop, record) -> None:
             released = wait_for_release(prefix + "-attack-move")
             time.sleep(0.2)
             damage = record("Attack-move releases a shot at the first in-range enemy", prefix + "-attack-move-damage")
-            require(damage["enemies"]["A"]["health_pixels"] < order["enemies"]["A"]["health_pixels"] - 5,
+            require(damage["enemies"]["A"]["health_pixels"] < initial["enemies"]["A"]["health_pixels"] - 5,
                     "Attack-move did not visibly damage its first in-range enemy")
 
             desktop.key("R", 0.03, pause=0.03)
@@ -420,6 +428,28 @@ def combat_journey(desktop: Desktop, record) -> None:
                     for name in ["A", "B", "C"]), "Restart failed to restore enemy health")
         require(abs(reset["x"] - initial["x"]) < 3 and abs(reset["y"] - initial["y"]) < 3,
                 "Combat restart failed to restore the hero")
+
+
+def tuning_journey(desktop: Desktop, record) -> None:
+    desktop.key("1")
+    desktop.key("R")
+    desktop.key("D", 0.3)
+    moved = record("Default 0.15s wind-up; move before editing", "19-windup-default")
+    desktop.click(1000, 300)
+    desktop.key("A", control=True)
+    for key in ["0", "PERIOD", "4", "ENTER"]:
+        desktop.key(key, 0.03, pause=0.03)
+    edited = record("Type 0.40 and confirm with Enter; attempt must not restart", "19-windup-edited")
+    require(abs(edited["x"] - moved["x"]) < 3 and abs(edited["y"] - moved["y"]) < 3,
+            "Editing the wind-up triggered steering or restarted the attempt")
+    desktop.click(800, 320)
+    desktop.key("R")
+    record("Restart keeps 0.40s wind-up; inspect the field and header", "19-windup-restarted")
+    desktop.key("2")
+    desktop.key("R")
+    record("Right-click mode keeps 0.40s wind-up", "19-windup-other-mode")
+    desktop.click(990, 350)
+    record("Reset wind-up restores the default 0.15s", "19-windup-reset")
 
 
 def main() -> int:
