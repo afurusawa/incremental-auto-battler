@@ -1,0 +1,15 @@
+# Development journal
+
+This is the dated record of building the game and learning the agent workflow. The repository is the journal's home for now, with entries and screenshots in plain Markdown and image files.
+
+Each entry tells the story of one question. It explains why the question mattered to this game, what I asked, how I reached a decision, and what the evidence can or cannot show. Terms are explained for readers who are new to game development. A short "Notes to fill in" section keeps open questions visible while I write the story.
+
+Entries reconstructed from commits or verification artifacts are labeled as reconstructed. They distinguish observed behavior from human playtesting and design preference.
+
+| Date | Entry | Focus |
+| --- | --- | --- |
+| 2026-12-28 | [WASD or click to move?](entries/2026-12-28-movement-checkpoint.md) | What kind of control fits a hero in an automatic battle? |
+| 2026-12-27 | [Choosing Godot for agent-driven development](entries/2026-12-27-stack-and-agent-workflow.md) | Why headless testing and readable project files mattered |
+| 2026-12-24 | [Working through the game idea](entries/2026-12-24-hero-army-idea.md) | The objective and subjective measures behind the game idea |
+
+Use [the entry template](template.md) for future notes.

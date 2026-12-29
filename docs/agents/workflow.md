@@ -2,31 +2,30 @@
 
 The current milestone is the first playable solo battle. Deliver the requested checkpoint from the approved GitHub specification.
 
-## From an idea to a completed slice
+## Planning and delivery
 
-1. Use `grilling` or `grill-with-docs` to resolve unknown player behavior, scope, and consequential decisions. Reuse decisions the user has already made.
-2. Use `wayfinder` when the work spans sessions and important decisions remain open. Research or a small prototype can supply evidence for a decision. Its map and decision tickets live in GitHub Issues.
-3. Use `to-spec` to record the agreed milestone. Record intended behavior, unresolved tuning, verification requirements, and exclusions.
-4. Use `to-tickets` to split the agreed milestone into complete, individually verifiable slices, with their actual blocking dependencies.
-5. Use `implement` or `implement-spec`, with the relevant Godot skills. Use TDD for defined behavior. For exploratory design, use a bounded prototype and inspect the result before committing to a larger design.
-6. Run the relevant checks, exercise the affected player path once it exists, review the change against its ticket, and hand back observed evidence.
+Reuse accepted decisions. Use `grilling` for unresolved behavior and scope, `wayfinder` for decisions spanning sessions, then `to-spec` and `to-tickets` for agreed milestones. Use `implement` or `implement-spec` for delivery, with TDD for defined behavior and bounded prototypes for exploration. Apply the steps the task needs; routine fixes do not need a new milestone plan.
 
-Grilling, prototype review, and ticket publication keep the user decisions required by their skills. Routine implementation within an accepted ticket proceeds without requesting the same approval again.
+Each implementation ticket should describe one complete behavior, its scope and blockers, observable acceptance conditions, and how to verify them. Apply `ready-for-agent` only when consequential decisions are settled. Keep exploratory prototypes separate from accepted implementation.
 
-## What a ticket must make clear
+Honor the user decisions required by each skill. Continue routine work within an accepted ticket without asking for the same approval again.
 
-- The end-to-end behavior or the question an experiment answers.
-- Dependencies and scope boundaries.
-- An observable acceptance condition.
-- How the result will be checked: automated rules, interaction with the rendered game, human playtesting, or a separately agreed performance experiment.
-- Any consequential unresolved decision that prevents implementation.
+When game code begins, keep simulation rules separate from presentation and networking so automated scenarios can exercise the same rules.
 
-Only label work `ready-for-agent` when its acceptance conditions and remaining decisions are clear enough for an agent to proceed.
+## Progress journal
 
-## Performance decisions reserved for discussion
+Before handing back completed project setup, a consequential design decision, or a gameplay checkpoint, update the [development journal](../devlog/index.md) and add or revise its dated entry. Reconstruct missed notes from the approved issue, current diff, commit history, and verification records.
 
-The desired scale is hundreds of visible units, potentially reaching 1,000. This is a design target, not a benchmark result.
+Write for the user's future self and for readers who are new to game development. Open with the question and why it matters to this game. Explain game and engineering terms when they first appear. Tell the decision in order: what the user asked, what evidence or tradeoff affected the choice, what they chose, and what remains open. Use the user's prompts to infer their reasoning, label each inference, and keep it separate from what they said directly. Explain what an agent could test and what only the user can judge. End with a few specific prompts to help the user fill missing details.
 
-Before writing a battle benchmark, discuss the target hardware, intended visual and animation workload, representative battle behavior, simulation and network responsibilities, measurement procedure, and acceptance criteria with the user. There is no agreed frame-rate target, unit-cost budget, benchmark scene, or performance gate yet.
+For a rendered game feature, inspect the real screenshots from the relevant `.scratch/` run, then copy one to three representative frames into `docs/devlog/images/` with descriptive captions. Keep the original run evidence under `.scratch/`. Record when rendered evidence or human playtesting is unavailable. Setup-only work can use text evidence.
 
-The installed performance skill is available for that future work. Installing it does not settle these decisions. A project-specific `benchmark-battle` skill will be written only after the methodology and runnable experiment exist.
+## Verification
+
+Setup checks establish repository and toolchain readiness. Report automated game checks, rendered interaction, human playtesting, and performance measurements separately; claim only what was observed.
+
+After the first runnable game slice, use `create-verification-skill` to inspect the real launch and interaction paths. Keep the project-owned skill at `.agents/skills/verify-game/`, register it for both harnesses, and adapt the setup checker to distinguish it from vendored skills. Prove one feature end to end and preserve evidence before calling the skill working. Use `maintain-verification-skill` for later audits. These pstack helpers supplement Matt's planning workflow.
+
+## Performance decisions
+
+Hundreds of visible units, potentially 1,000, is a design goal. Before building a benchmark, agree with the user on target hardware, visual and animation workload, representative battle behavior, simulation and network responsibilities, measurement procedure, and acceptance criteria. No frame-rate or unit-cost budget is agreed yet. Create `benchmark-battle` only after the methodology and runnable experiment exist.

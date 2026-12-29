@@ -29,7 +29,7 @@ See [the gameplay verification skill](.agents/skills/verify-game/SKILL.md) for f
    python3 scripts/doctor.py
    ```
 
-On this Mac, Godot is installed at `~/Applications/Godot.app`. Other machines can put `godot` on `PATH` or set `GODOT_BIN` to the engine executable. Check the engine with:
+Put `godot` on `PATH` or set `GODOT_BIN` to the engine executable. Check the engine with:
 
 ```sh
 python3 scripts/godot.py --headless --version
@@ -50,4 +50,6 @@ python3 scripts/doctor.py --github
 python3 scripts/skills.py restore
 ```
 
-See [skills and maintenance](docs/agents/skills.md), [verification](docs/agents/verification.md), and [the issue tracker](docs/agents/issue-tracker.md). GitHub Actions runs the setup check on pushes and pull requests; this checks repository setup, not gameplay.
+See [skills and maintenance](docs/agents/skills.md), [workflow and verification](docs/agents/workflow.md), and [the issue tracker](docs/agents/issue-tracker.md). GitHub Actions runs repository setup checks and the pinned Godot game checks on pushes and pull requests. `scripts/check_setup.py` checks repository setup; `scripts/test_game.py` runs the automated game and scene checks. Neither measures performance or replaces human playtesting.
+
+See the [development journal](docs/devlog/index.md) for dated decisions, lessons, and screenshots from the build.

@@ -14,7 +14,7 @@ def validate(root: Path = ROOT) -> list[str]:
     failures: list[str] = []
     required = (
         "AGENTS.md", "README.md", "docs/agents/workflow.md",
-        "docs/agents/skills.md", "docs/agents/verification.md",
+        "docs/agents/skills.md",
         "docs/agents/issue-tracker.md", "docs/agents/domain.md",
         "docs/agents/triage-labels.md", "tools/toolchain.json", "skills-lock.json",
     )
