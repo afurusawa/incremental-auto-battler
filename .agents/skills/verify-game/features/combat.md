@@ -7,6 +7,7 @@ The hero has the same 7.5 metre attack range, default 0.15-second wind-up, 1.2-s
 - `combat-no-autotarget`: stopping does not acquire an enemy in either mode.
 - `combat-wasd-target`: left-clicking a visible enemy inspects and targets it at any distance; the hero attacks in range while moving and never chases.
 - `combat-inspect`: left-clicking a visible unit shows its name, type, team, and current/max health. In right-click mode this does not issue an attack order.
+- `combat-picking`: the unit body and its 0.9m circular ground footprint accept clicks for inspection and all target commands, even when the ring is hidden. Body hits take priority; overlapping bodies choose the frontmost hit, and overlapping footprints choose the nearest ground center. Invisible units do not intercept clicks.
 - `combat-direct-order`: right-clicking an enemy makes the hero pursue it, stop in range, and attack. Death or a visibility break cancels the order.
 - `combat-ground-move`: right-clicking ground moves to the point without attacking enemies along the route.
 - `combat-attack-move`: A then left-clicking ground pauses the route to fight the nearest visible enemy in range and resumes after death or range loss.
@@ -32,6 +33,7 @@ Preconditions: the owned game window is foreground, has a 1152x720 client area, 
 - Cancel: press A, then Escape. The armed command clears and the active target remains. Press A again, then right-click ground; the armed command clears and the hero follows the new movement order.
 - Restart: press R. Health and hero position return to their initial values and old orders do not resume.
 - Wind-up tuning: move in WASD, click the field at `(1000, 300)`, select all and enter `0.4`. Enter confirms the edit without restarting or steering. The `19-windup-*.png` frames show 0.40s in the field and header after R and after switching modes. Click `(990, 350)` to reset to 0.15s. Inspect field and header text in screenshots; shared-rule tests separately establish precise release timing.
+- Enlarged picking: the `20-picking-*.png` frames click beside A at `(517, 359)` for WASD targeting, right-click-mode inspection, direct right-click, and A-click. Right-clicking beyond the footprint at `(523, 359)` remains a ground move. Headless `test_picking.gd` also drives the scene input with overlapping-unit fixtures to check body priority, frontmost body hits, nearest footprints, and visibility. Its optional `--capture` argument saves rendered viewport frames in `.scratch/picking-ui/`; these engine-injected inputs are distinct from native desktop verification.
 
 ## Gotchas
 

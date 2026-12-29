@@ -161,10 +161,22 @@ func _handle_right_click(screen_point: Vector2) -> void:
 	_present()
 
 func _unit_at(screen_point: Vector2) -> int:
+	var body_id: int = -1
+	var footprint_id: int = -1
+	var nearest_body: float = INF
+	var nearest_footprint: float = INF
 	for index: int in enemies.size():
-		if battle.units[index].visible and enemies[index].contains_pointer(screen_point, camera):
-			return index
-	return -1
+		if not battle.units[index].visible:
+			continue
+		var body_distance: float = enemies[index].body_hit_distance(screen_point, camera)
+		if body_distance < nearest_body:
+			nearest_body = body_distance
+			body_id = index
+		var footprint_distance: float = enemies[index].footprint_distance_squared(screen_point, camera)
+		if footprint_distance < nearest_footprint:
+			nearest_footprint = footprint_distance
+			footprint_id = index
+	return body_id if body_id >= 0 else footprint_id
 
 func _ground_point(screen_point: Vector2) -> Variant:
 	var ray_origin: Vector3 = camera.project_ray_origin(screen_point)

@@ -22,6 +22,8 @@ In right-click mode, left-click only inspects a visible unit. Right-clicking an 
 
 Both modes share a default 0.15-second wind-up, a 1.2-second interval between attack starts, and 25 damage. An on-screen numeric field allows wind-up tuning from 0.00 to 1.20 seconds in 0.01-second steps, with a reset to 0.15s. Edits apply to newly started attacks and survive restarts and mode changes during the session; reopening the game restores the default. An attack already preparing keeps its release schedule. Movement and order changes cannot shorten the interval; WASD movement does not cancel an attack wind-up. Left-click inspection shows unit name, type, team, and current/max health. Add damage, range, and interval when those stats are defined for the inspected unit.
 
+Unit clicks accept the model body and a circular ground footprint with a 0.9m radius matching the blue ring. The footprint remains active when the ring is hidden. Inspection, right-click attacks, and A-click attacks use the same picking rule: direct body hits take priority, overlapping bodies choose the frontmost hit, and overlapping footprints choose the nearest center on the ground. Invisible units do not intercept clicks. This changes click tolerance without changing attack range or movement collision.
+
 ## Active abilities
 
 The hero starts with two fixed active abilities in both movement modes:

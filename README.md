@@ -16,6 +16,8 @@ The fixed camera shows the cyan hero and three labelled red enemies. The inspect
 
 Adjust **Wind-up** in the panel below unit details to compare timings from 0.00 to 1.20 seconds, in 0.01-second steps. Type a value and press Enter, or use its arrows. Changes apply when the next attack starts; an attack already preparing keeps its scheduled release. The value is shared by both modes and survives restarts during this session. **Reset to 0.15s** restores the default; reopening the game also starts at 0.15s. The 1.2-second attack interval stays fixed.
 
+Click a unit's body or anywhere inside its blue ring's 0.9-metre ground footprint, even while the ring is hidden. The same area applies to inspection, right-click attacks, and A-click attacks. A body hit takes priority over nearby footprints. Overlapping bodies pick the one closest to the camera; overlapping footprints pick the nearest unit center on the ground.
+
 Run headless battle-rule scenarios, restart, and HUD checks with `python3 scripts/test_game.py`. Run the native Windows interaction proof with `python3 .agents/skills/verify-game/scripts/verify_game.py` on an unlocked desktop. Leave its window foreground for about 30 seconds. It closes its own process and preserves screenshots, action records, and logs under `.scratch/verify-game/`.
 
 See [the gameplay verification skill](.agents/skills/verify-game/SKILL.md) for feature recipes and evidence requirements. Setup checks, automated scenarios, rendered interaction, human playtesting, and performance measurements establish different things.

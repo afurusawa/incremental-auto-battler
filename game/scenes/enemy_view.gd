@@ -2,6 +2,7 @@ extends Node3D
 ## Presentation only; health, orders, and timing come from Battle.
 
 const BattleRules = preload("res://battle/battle.gd")
+const SELECTION_RADIUS: float = 0.9
 
 var body: MeshInstance3D
 var material: StandardMaterial3D
@@ -11,6 +12,7 @@ var target_ring: MeshInstance3D
 var inspection_ring: MeshInstance3D
 var previous_health: int = 100
 var hit_until: float = 0.0
+var _body_planes: Array[Plane] = []
 
 func _init() -> void:
 	material = StandardMaterial3D.new()
@@ -18,6 +20,7 @@ func _init() -> void:
 	var capsule := CapsuleMesh.new()
 	capsule.radius = 0.48
 	capsule.height = 1.6
+	_body_planes = Geometry3D.build_capsule_planes(capsule.radius, capsule.height, 16, 4, 1)
 	body = _mesh(capsule, material, Vector3(0, 0.8, 0))
 	var back := BoxMesh.new()
 	back.size = Vector3(1.65, 0.16, 0.08)
@@ -33,7 +36,7 @@ func _init() -> void:
 	label.outline_size = 10
 	add_child(label)
 	target_ring = _ring(_flat(Color(1, 0.7, 0.1)), 0.66, 0.77)
-	inspection_ring = _ring(_flat(Color(0.15, 0.45, 1)), 0.82, 0.9)
+	inspection_ring = _ring(_flat(Color(0.15, 0.45, 1)), 0.82, SELECTION_RADIUS)
 
 func _flat(color: Color) -> StandardMaterial3D:
 	var result := StandardMaterial3D.new()
@@ -77,9 +80,23 @@ func present(unit: BattleRules.Unit, targeted: bool, inspected: bool, elapsed: f
 	target_ring.visible = targeted and alive
 	inspection_ring.visible = inspected and alive and not targeted
 
-func contains_pointer(pointer: Vector2, camera: Camera3D) -> bool:
-	var top: Vector2 = camera.unproject_position(global_position + Vector3(0, 1.8, 0))
-	var bottom: Vector2 = camera.unproject_position(global_position)
-	var side: Vector2 = camera.unproject_position(global_position + Vector3(0.65, 0, 0))
-	var radius: float = absf(side.x - bottom.x)
-	return visible and Rect2(Vector2(bottom.x - radius, top.y), Vector2(radius * 2.0, bottom.y - top.y)).has_point(pointer)
+func body_hit_distance(pointer: Vector2, camera: Camera3D) -> float:
+	if not is_visible_in_tree() or camera.is_position_behind(global_position):
+		return INF
+	var origin: Vector3 = camera.project_ray_origin(pointer)
+	var end: Vector3 = origin + camera.project_ray_normal(pointer) * camera.far
+	var hit: PackedVector3Array = Geometry3D.segment_intersects_convex(
+		body.to_local(origin), body.to_local(end), _body_planes,
+	)
+	return origin.distance_to(body.to_global(hit[0])) if not hit.is_empty() else INF
+
+func footprint_distance_squared(pointer: Vector2, camera: Camera3D) -> float:
+	if not is_visible_in_tree() or camera.is_position_behind(global_position):
+		return INF
+	var point: Variant = Plane(Vector3.UP, global_position.y + 0.04).intersects_ray(
+		camera.project_ray_origin(pointer), camera.project_ray_normal(pointer),
+	)
+	if point == null:
+		return INF
+	var distance: float = Vector2(point.x - global_position.x, point.z - global_position.z).length_squared()
+	return distance if distance <= SELECTION_RADIUS * SELECTION_RADIUS else INF

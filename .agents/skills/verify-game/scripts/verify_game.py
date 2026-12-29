@@ -312,6 +312,7 @@ def journey(desktop: Desktop, evidence: Path, events: list[dict]) -> None:
             "Keyboard Right-click selection did not apply")
     combat_journey(desktop, record)
     tuning_journey(desktop, record)
+    picking_journey(desktop, record)
 
 
 def combat_journey(desktop: Desktop, record) -> None:
@@ -450,6 +451,37 @@ def tuning_journey(desktop: Desktop, record) -> None:
     record("Right-click mode keeps 0.40s wind-up", "19-windup-other-mode")
     desktop.click(990, 350)
     record("Reset wind-up restores the default 0.15s", "19-windup-reset")
+
+
+def picking_journey(desktop: Desktop, record) -> None:
+    desktop.key("1")
+    desktop.key("R")
+    desktop.click(517, 359)
+    wasd = record("Click beside Enemy A's body, inside its ring footprint", "20-picking-wasd")
+    require(wasd["enemies"]["A"]["selection_pixels"] > 30,
+            "WASD click inside the enlarged footprint did not target A")
+    desktop.key("2")
+    desktop.key("R")
+    desktop.click(517, 359)
+    inspected = record("Left-click the same footprint for inspection only", "20-picking-inspect")
+    require(inspected["enemies"]["A"]["inspection_pixels"] > 20
+            and inspected["enemies"]["A"]["selection_pixels"] < 10,
+            "Right-click mode footprint inspection did not remain separate from targeting")
+    desktop.click(517, 359, right=True)
+    direct = record("Right-click the footprint to attack Enemy A", "20-picking-direct")
+    require(direct["enemies"]["A"]["selection_pixels"] > 30,
+            "Right-click inside the footprint became a ground move")
+    desktop.key("R")
+    desktop.key("A")
+    desktop.click(517, 359)
+    armed = record("A-click the footprint to directly attack Enemy A", "20-picking-a-click")
+    require(armed["enemies"]["A"]["selection_pixels"] > 30,
+            "A-click inside the footprint failed to target the enemy")
+    desktop.key("R")
+    desktop.click(523, 359, right=True)
+    ground = record("Right-click beyond the footprint remains a ground move", "20-picking-outside")
+    require(ground["enemies"]["A"]["selection_pixels"] < 10,
+            "Ground beyond the footprint incorrectly targeted the enemy")
 
 
 def main() -> int:
