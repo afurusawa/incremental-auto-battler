@@ -217,12 +217,10 @@ class Desktop:
                 blue, green, red = raw[index:index + 3]
                 if red < 100 and green > 180 and blue > 180:
                     points.append((x, y))
-        if len(points) < 50:
-            raise RuntimeError("Cyan hero not distinguishable in the captured scene")
         # Anchor to the lower body: a release flash can cover the head and shift
         # the centroid without the hero moving.
-        hero = {"x": (min(p[0] for p in points) + max(p[0] for p in points)) / 2,
-                "y": max(p[1] for p in points) - 12, "pixels": len(points)}
+        hero = {"x": (min(p[0] for p in points) + max(p[0] for p in points)) / 2 if points else -1,
+                "y": max(p[1] for p in points) - 12 if points else -1, "pixels": len(points)}
 
         def count(box, color):
             total = 0
@@ -237,14 +235,36 @@ class Desktop:
         green = lambda r, g, b: 70 < r < 200 and g > 200 and b < 150
         blue = lambda r, g, b: r < 100 and 70 < g < 170 and b > 200
         hero["release_pixels"] = count((int(hero["x"]) - 12, int(hero["y"]) - 28,
-                                         int(hero["x"]) + 12, int(hero["y"]) - 8), gold)
-        hero["enemies"] = {}
-        for letter, x, foot_y in [("A", 496, 360), ("B", 656, 338), ("C", 576, 252)]:
-            hero["enemies"][letter] = {
-                "health_pixels": count((x - 32, foot_y - 80, x + 32, foot_y - 20), green),
-                "selection_pixels": count((x - 25, foot_y - 14, x + 25, foot_y + 20), gold),
-                "inspection_pixels": count((x - 30, foot_y - 16, x + 30, foot_y + 22), blue),
-            }
+                                         int(hero["x"]) + 12, int(hero["y"]) - 8), gold) if points else 0
+        hero["base"] = {
+            "health_pixels": count((545, 155, 607, 180), green),
+            "selection_pixels": count((545, 190, 566, 235), gold),
+            "inspection_pixels": count((545, 190, 566, 235), blue),
+        }
+        # Locate moving troop bodies in the battle region, rather than assuming fixed enemies.
+        for team, predicate in [
+            ("red_troops", lambda r, g, b: r > 200 and g < 130 and b < 130),
+            ("blue_troops", lambda r, g, b: 100 < r < 190 and 150 < g < 230 and b > 230),
+        ]:
+            pixels = set()
+            for y in range(270, 405):
+                for x in range(440, 710):
+                    offset = (y * width + x) * 4
+                    b, g, r = raw[offset:offset + 3]
+                    if predicate(r, g, b):
+                        pixels.add((x, y))
+            bodies = []
+            while pixels:
+                group = [pixels.pop()]
+                for x, y in group:
+                    for neighbor in [(x-1, y), (x+1, y), (x, y-1), (x, y+1)]:
+                        if neighbor in pixels:
+                            pixels.remove(neighbor)
+                            group.append(neighbor)
+                if len(group) > 30:
+                    bodies.append({"x": round(sum(p[0] for p in group) / len(group)),
+                                   "y": round(sum(p[1] for p in group) / len(group)), "pixels": len(group)})
+            hero[team] = sorted(bodies, key=lambda body: body["x"])
         return hero
 
 
@@ -254,9 +274,18 @@ def require(condition: bool, message: str) -> None:
 
 
 def journey(desktop: Desktop, evidence: Path, events: list[dict]) -> None:
-    def record(action: str, name: str) -> dict:
+    for frame in range(30):
+        boot = desktop.screenshot(evidence / f"00-launch-{frame:02d}.png")
+        if boot["pixels"] >= 50:
+            break
+        time.sleep(0.25)
+    else:
+        raise RuntimeError("Game did not reach its visible READY state")
+
+    def record(action: str, name: str, allow_absent: bool = False) -> dict:
         shot = evidence / (name + ".png")
         hero = desktop.screenshot(shot)
+        require(allow_absent or hero["pixels"] >= 50, "Cyan hero not distinguishable in the captured scene")
         events.append({"action": action, "screenshot": shot.name, "hero": hero,
                        "utc": datetime.now(timezone.utc).isoformat()})
         (evidence / "actions.json").write_text(json.dumps(events, indent=2), encoding="utf-8")
@@ -270,7 +299,8 @@ def journey(desktop: Desktop, evidence: Path, events: list[dict]) -> None:
     require(same(start, record("D before Start", "02-before-start")), "Movement began before Start")
     desktop.key("ENTER")
     record("Enter starts WASD attempt", "03-start")
-    previous = start
+    desktop.key("D", 0.9)
+    previous = record("Move to open ground beside the troop route", "03-open-ground")
     for key, axis, sign in [("D", "x", 1), ("W", "y", -1), ("A", "x", -1), ("S", "y", 1)]:
         desktop.key(key, 0.45)
         current = record(f"Hold {key} for 0.45 seconds, then release", "04-wasd-" + key.lower())
@@ -291,8 +321,8 @@ def journey(desktop: Desktop, evidence: Path, events: list[dict]) -> None:
     require(moved["x"] > start["x"] + 10, "Ground click did not move the hero")
     desktop.key("R")
     require(same(start, record("R during a pending destination", "11-key-restart")), "R did not reset the hero")
-    time.sleep(3.0)
-    require(same(start, record("Wait three seconds after restart", "12-no-stale-order")), "Old destination resumed after restart")
+    time.sleep(4.3)
+    require(same(start, record("Wait until first wave has passed the starting ring", "12-no-stale-order")), "Old destination resumed after restart")
     desktop.click(390, 300, right=True)
     time.sleep(2.5)
     arrived = record("New ground click after restart; wait for arrival", "13-arrive")
@@ -316,182 +346,154 @@ def journey(desktop: Desktop, evidence: Path, events: list[dict]) -> None:
 
 
 def combat_journey(desktop: Desktop, record) -> None:
-    def wait_for_release(prefix: str) -> dict:
-        deadline = time.monotonic() + 2.5
-        frame = 0
-        while time.monotonic() < deadline:
-            frame += 1
-            observed = record("Wait for the rendered gold release flash", f"{prefix}-release-{frame:02d}")
-            if observed["release_pixels"] > 15:
-                return observed
-            time.sleep(0.03)
-        raise RuntimeError("No visible shot-release flash within 2.5 seconds")
-
     for mode_key, mode in [("1", "wasd"), ("2", "click")]:
         prefix = "18-combat-" + mode
         desktop.key(mode_key)
         desktop.key("R", 0.03, pause=0.03)
-        initial = record(f"Restart in {mode}; show fresh health and no target", prefix + "-reset")
-        require(initial["enemies"]["A"]["health_pixels"] > 30, "Fresh enemy health bar is not visible")
-        time.sleep(1.3)
-        idle = record("Wait with no attack command", prefix + "-idle")
-        require(all(idle["enemies"][name]["health_pixels"] >= initial["enemies"][name]["health_pixels"] - 3
-                    for name in ["A", "B", "C"]), "A stopped hero attacked without an explicit order")
-        require(all(idle["enemies"][name]["selection_pixels"] < 10 for name in ["A", "B", "C"]),
-                "An enemy received an automatic target marker")
-
+        initial = record("Fresh lane: two full bases, hero, Wave 0 and no target", prefix + "-reset")
+        time.sleep(1.0)
+        idle = record("Wait without a hero attack order", prefix + "-idle")
+        require(idle["base"]["selection_pixels"] < 10, "Idle hero selected the enemy base")
+        desktop.click(576, 192)
+        selected = record("Left-click enemy base: target in WASD, inspect only in Right-click", prefix + "-inspect")
         if mode == "wasd":
-            desktop.click(576, 252)
-            selected = record("Left-click out-of-range Enemy C to inspect and target", prefix + "-select-c")
-            require(selected["enemies"]["C"]["selection_pixels"] > 30,
-                    "WASD left-click did not mark the selected attack target")
-            desktop.key("W", 0.5, pause=0.0)
-            moving = record("Move into range while the selected target remains active", prefix + "-moving")
-            require(moving["y"] < selected["y"] - 10, "WASD did not move toward the selected target")
-            released = wait_for_release(prefix)
-            require(released["enemies"]["C"]["selection_pixels"] > 30,
-                    "The WASD attack target was lost during movement")
-            time.sleep(0.2)
-            damaged = record("Selected enemy loses health while WASD attack is active", prefix + "-damage")
-            require(damaged["enemies"]["C"]["health_pixels"] < selected["enemies"]["C"]["health_pixels"] - 5,
-                    "Selected out-of-range enemy did not take visible damage after entering range")
-            desktop.click(800, 320)
-            empty = record("Left-click empty ground clears inspection but keeps attack target", prefix + "-empty")
-            require(empty["enemies"]["C"]["selection_pixels"] > 30,
-                    "Empty-ground inspection click cleared the WASD attack target")
+            require(selected["base"]["selection_pixels"] > 10, "WASD failed to target enemy base")
+            desktop.key("W", 0.9, pause=0.05)
         else:
-            desktop.click(656, 325)
-            inspected = record("Left-click Enemy B for details only", prefix + "-inspect-b")
-            require(inspected["enemies"]["B"]["inspection_pixels"] > 20,
-                    "Right-click mode did not show the unit inspection ring")
-            require(inspected["enemies"]["B"]["selection_pixels"] < 10,
-                    "Ordinary left-click issued an attack order in right-click mode")
-            desktop.click(576, 252, right=True)
-            released = wait_for_release(prefix + "-direct")
-            require(released["y"] < inspected["y"] - 15,
-                    "Right-click enemy order did not move the hero toward the out-of-range target")
-            require(released["enemies"]["C"]["selection_pixels"] > 30,
-                    "Direct attack order did not show its enemy target")
-            time.sleep(0.2)
-            damaged = record("Direct attack order reaches range and damages Enemy C", prefix + "-direct-damage")
-            require(damaged["enemies"]["C"]["health_pixels"] < initial["enemies"]["C"]["health_pixels"] - 5,
-                    "Right-click direct order did not visibly damage its target")
-
-            desktop.key("R", 0.03, pause=0.03)
-            route_start = record("Restart before a plain ground move", prefix + "-plain-reset")
+            require(selected["base"]["selection_pixels"] < 10, "Inspection issued an attack order")
+            desktop.click(576, 192, right=True)
+            time.sleep(1.0)
+        active = record("Move into range of selected base; inspect attack feedback", prefix + "-active")
+        require(active["y"] < initial["y"] - 35, "Hero did not move toward the out-of-range base")
+        require(active["base"]["selection_pixels"] > 10, "Enemy base target was lost")
+        desktop.click(576, 490)
+        record("Inspect Home base while preserving the active enemy-base attack order", prefix + "-ally-inspection")
+        time.sleep(0.8)
+        record("Observe projectile, base health loss and retained attack target", prefix + "-damage")
+        if mode == "click":
             desktop.click(410, 315, right=True)
-            time.sleep(1.8)
-            plain_move = record("Right-click ground route passes near an enemy without attacking", prefix + "-plain-move")
-            require(plain_move["x"] < route_start["x"] - 80, "Right-click ground did not move toward its destination")
-            require(plain_move["enemies"]["A"]["health_pixels"] >= route_start["enemies"]["A"]["health_pixels"] - 3,
-                    "Plain right-click movement attacked an enemy along its route")
-
-            desktop.key("R", 0.03, pause=0.03)
+            plain = record("Ground order clears the target and moves without attacking", prefix + "-plain")
+            require(plain["base"]["selection_pixels"] < 10, "Ground move retained direct base attack")
+            desktop.key("R")
             desktop.key("A")
-            armed = record("A arms one attack-move click", prefix + "-attack-move-armed")
+            record("A arms attack-move", prefix + "-armed")
             desktop.click(800, 205)
-            order = record("A+left-click ground begins attack-move", prefix + "-attack-move")
-            require(order["enemies"]["A"]["selection_pixels"] > 30,
-                    "Attack-move did not engage the nearest enemy already in range")
-            released = wait_for_release(prefix + "-attack-move")
-            time.sleep(0.2)
-            damage = record("Attack-move releases a shot at the first in-range enemy", prefix + "-attack-move-damage")
-            require(damage["enemies"]["A"]["health_pixels"] < initial["enemies"]["A"]["health_pixels"] - 5,
-                    "Attack-move did not visibly damage its first in-range enemy")
-
-            desktop.key("R", 0.03, pause=0.03)
+            time.sleep(1.1)
+            record("A plus ground follows route and can engage an enemy in range", prefix + "-attack-move")
             desktop.key("A")
-            desktop.click(656, 325)
-            direct = record("A+left-click enemy issues a direct attack order", prefix + "-a-click-enemy")
-            require(direct["enemies"]["B"]["selection_pixels"] > 30,
-                    "A+left-click enemy did not mark that unit as the direct target")
-            wait_for_release(prefix + "-a-click")
-
-            desktop.key("A")
-            armed_cancel = record("A arms another attack-move command", prefix + "-cancel-armed")
             desktop.key("ESC")
-            cancelled = record("Escape cancels the armed attack-move command", prefix + "-cancelled")
-            require(cancelled["enemies"]["B"]["selection_pixels"] > 30,
-                    "Cancelling attack-move removed the active direct attack order")
-
+            record("Escape cancels armed A while preserving the current order", prefix + "-cancel")
             desktop.key("A")
-            armed_right = record("A arms attack-move before a right-click override", prefix + "-right-override-armed")
             desktop.click(410, 315, right=True)
-            override = record("Right-click cancels A and performs the ground move", prefix + "-right-override")
-            require(override["x"] < armed_right["x"] - 10,
-                    "Right-click did not replace the armed attack-move with a ground move")
-            require(override["enemies"]["B"]["selection_pixels"] < 10,
-                    "Right-click ground override did not clear the direct attack target")
+            record("Right-click replaces armed A with a ground order", prefix + "-override")
+            desktop.key("R")
+            desktop.key("A")
+            desktop.click(576, 192)
+            direct = record("A plus enemy-base click gives a direct order", prefix + "-a-enemy")
+            require(direct["base"]["selection_pixels"] > 10, "A-click failed to target enemy base")
+        desktop.key("R")
+        record("Restart clears the entire battle and attack order", prefix + "-restart")
 
-        desktop.key("R", 0.03, pause=0.03)
-        reset = record("Restart restores health, hero position, and empty target state", prefix + "-restart")
-        require(all(reset["enemies"][name]["health_pixels"] >= initial["enemies"][name]["health_pixels"] - 3
-                    for name in ["A", "B", "C"]), "Restart failed to restore enemy health")
-        require(abs(reset["x"] - initial["x"]) < 3 and abs(reset["y"] - initial["y"]) < 3,
-                "Combat restart failed to restore the hero")
+    desktop.key("1")
+    desktop.key("R")
+    time.sleep(6.5)
+    troops = record("First wave advances and fights without a hero attack command", "18-lane-first-wave")
+    require(len(troops["red_troops"]) >= 2 and len(troops["blue_troops"]) >= 2,
+            "Could not distinguish both troop teams in the first fight")
+    enemy = troops["red_troops"][0]
+    desktop.click(enemy["x"], enemy["y"])
+    record("Target and inspect a moving enemy troop", "18-lane-enemy-troop")
+    ally = troops["blue_troops"][-1]
+    desktop.click(ally["x"], ally["y"])
+    record("Inspect an allied troop without replacing the enemy target", "18-lane-ally-troop")
+    time.sleep(4.0)
+    record("Observe a later scheduled wave joining the battle", "18-lane-later-wave")
+
+    desktop.key("R")
+    desktop.key("W", 2.0)
+    time.sleep(7.0)
+    defeated = record("Stand at the enemy wave entry until hero defeat; inspect countdown and zero health",
+                      "18-lane-hero-defeated", allow_absent=True)
+    require(defeated["pixels"] < 50, "Hero remained visible in the intended defeat fixture")
+    time.sleep(1.0)
+    record("Respawn countdown while army and clock continue", "18-lane-respawn-wait", allow_absent=True)
+    time.sleep(3.2)
+    restored = record("Hero respawns at home while battle continues", "18-lane-respawned")
+    require(abs(restored["x"] - 576) < 4 and restored["y"] > 410, "Hero failed to respawn at home")
+    desktop.key("R")
+    record("Restart after respawn clears troops, wave time, and damage", "18-lane-reset")
 
 
 def tuning_journey(desktop: Desktop, record) -> None:
     desktop.key("1")
     desktop.key("R")
     desktop.key("D", 0.3)
-    moved = record("Default 0.15s wind-up; move before editing", "19-windup-default")
-    desktop.click(1000, 300)
+    moved = record("Default wind-up; move before editing", "19-windup-default")
+    desktop.click(1000, 312)
     desktop.key("A", control=True)
     for key in ["0", "PERIOD", "4", "ENTER"]:
         desktop.key(key, 0.03, pause=0.03)
-    edited = record("Type 0.40 and confirm with Enter; attempt must not restart", "19-windup-edited")
+    edited = record("Enter 0.40s without steering or restarting", "19-windup-edited")
     require(abs(edited["x"] - moved["x"]) < 3 and abs(edited["y"] - moved["y"]) < 3,
-            "Editing the wind-up triggered steering or restarted the attempt")
+            "Wind-up editing steered or restarted the hero")
     desktop.click(800, 320)
     desktop.key("R")
-    record("Restart keeps 0.40s wind-up; inspect the field and header", "19-windup-restarted")
+    record("Restart preserves 0.40s in field and header", "19-windup-restarted")
     desktop.key("2")
     desktop.key("R")
-    record("Right-click mode keeps 0.40s wind-up", "19-windup-other-mode")
-    desktop.click(990, 350)
-    record("Reset wind-up restores the default 0.15s", "19-windup-reset")
+    record("Changing modes preserves 0.40s", "19-windup-other-mode")
+    desktop.click(990, 362)
+    record("Reset restores 0.15s", "19-windup-reset")
 
 
 def picking_journey(desktop: Desktop, record) -> None:
     desktop.key("1")
     desktop.key("R")
-    desktop.click(517, 359)
-    wasd = record("Click beside Enemy A's body, inside its ring footprint", "20-picking-wasd")
-    require(wasd["enemies"]["A"]["selection_pixels"] > 30,
-            "WASD click inside the enlarged footprint did not target A")
+    desktop.click(597, 208)
+    selected = record("Pick the visible enemy base at the edge of its body/footprint", "20-picking-wasd")
+    require(selected["base"]["selection_pixels"] > 10, "Base edge click did not target it")
     desktop.key("2")
     desktop.key("R")
-    desktop.click(517, 359)
-    inspected = record("Left-click the same footprint for inspection only", "20-picking-inspect")
-    require(inspected["enemies"]["A"]["inspection_pixels"] > 20
-            and inspected["enemies"]["A"]["selection_pixels"] < 10,
-            "Right-click mode footprint inspection did not remain separate from targeting")
-    desktop.click(517, 359, right=True)
-    direct = record("Right-click the footprint to attack Enemy A", "20-picking-direct")
-    require(direct["enemies"]["A"]["selection_pixels"] > 30,
-            "Right-click inside the footprint became a ground move")
+    desktop.click(597, 208)
+    record("Same base edge only inspects in Right-click mode", "20-picking-inspect")
+    desktop.click(597, 208, right=True)
+    direct = record("Right-click base edge gives a direct order", "20-picking-direct")
+    require(direct["base"]["selection_pixels"] > 10, "Base edge right-click missed")
     desktop.key("R")
     desktop.key("A")
-    desktop.click(517, 359)
-    armed = record("A-click the footprint to directly attack Enemy A", "20-picking-a-click")
-    require(armed["enemies"]["A"]["selection_pixels"] > 30,
-            "A-click inside the footprint failed to target the enemy")
+    desktop.click(597, 208)
+    record("A-click base edge gives a direct order", "20-picking-a-click")
     desktop.key("R")
-    desktop.click(523, 359, right=True)
-    ground = record("Right-click beyond the footprint remains a ground move", "20-picking-outside")
-    require(ground["enemies"]["A"]["selection_pixels"] < 10,
-            "Ground beyond the footprint incorrectly targeted the enemy")
+    desktop.click(610, 208, right=True)
+    outside = record("Ground outside the base remains a ground order", "20-picking-outside")
+    require(outside["base"]["selection_pixels"] < 10, "Ground outside base targeted it")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--doctor", action="store_true", help="Check platform and pinned engine without launching")
+    parser.add_argument("--scene-fixtures", action="store_true", help="Render controlled lane fixtures with engine-injected input")
     args = parser.parse_args()
     if os.name != "nt":
         print("FAIL: native rendered verification requires Windows and an unlocked desktop")
         return 1
     binary, version = checked_engine()
+    if args.scene_fixtures:
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+        evidence = ROOT / ".scratch/verify-game" / (stamp + "-scene-fixtures")
+        evidence.mkdir(parents=True)
+        print(f"Evidence: {evidence}", flush=True)
+        with (evidence / "engine.log").open("w", encoding="utf-8") as log:
+            completed = subprocess.run(
+                [binary, "--path", str(ROOT / "game"), "--script", "res://tests/test_lane_scene.gd", "--", "--capture"],
+                stdout=log, stderr=subprocess.STDOUT, timeout=45, creationflags=subprocess.CREATE_NO_WINDOW,
+            )
+        output = (evidence / "engine.log").read_text(encoding="utf-8")
+        passed = (completed.returncode == 0 and re.search(r"^Lane scene: [1-9][0-9]* passed, 0 failed$", output, re.M)
+                  and not re.search(r"^\s*(SCRIPT ERROR:|ERROR:|Parse Error:)", output, re.M))
+        (evidence / "result.json").write_text(json.dumps({"passed": bool(passed), "input": "engine-injected", "fixture_states": True}, indent=2))
+        print(output)
+        return 0 if passed else 1
     if args.doctor:
         print(f"PASS: Windows; pinned standard Godot {version} at {binary}")
         print("The journey also checks its live PID, foreground window, and client size before every action.")

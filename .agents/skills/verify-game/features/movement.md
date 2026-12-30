@@ -20,7 +20,7 @@ Preconditions: the owned game window is foreground, has a 1152x720 client area, 
 
 - Before start: hold D. `02-before-start.png` must match the starting hero position.
 - Keyboard start: press Enter. `03-start.png` shows Playing: WASD.
-- Steering: hold D, W, A, then S for 0.45 seconds each. The `04-wasd-*.png` captures show movement right, up, left, and down respectively.
+- Steering: first move right beside the troop route (`03-open-ground.png`), then hold D, W, A, and S for 0.45 seconds each. The `04-wasd-*.png` captures show movement right, up, left, and down respectively.
 - Release: wait with no keys held. `05-release.png` matches the preceding hero position.
 - Inactive pointer input: right-click ground at 850,260 in WASD mode. `06-wasd-ignore-click.png` shows no displacement.
 - Button mode selection: click Right-click at 260,622, then Restart at 1040,622. `07-select-click.png` shows the pending selection and `08-button-restart.png` shows the active Right-click mode.
@@ -36,3 +36,4 @@ Preconditions: the owned game window is foreground, has a 1152x720 client area, 
 - Ground outside the visible board accepts no destination. Movement stays within its edge so the fixed camera keeps the hero visible.
 - The gold ring marks the starting location. The cyan capsule is the hero; the smaller gold ring marks a pending destination.
 - Pixel measurements prove movement and stopping. Inspect mode text in screenshots separately.
+- Wind-up text editing suppresses steering and keyboard shortcuts. Hero defeat and a finished battle also stop movement.

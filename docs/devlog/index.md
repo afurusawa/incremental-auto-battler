@@ -8,6 +8,7 @@ Entries reconstructed from commits or verification artifacts are labeled as reco
 
 | Date | Entry | Focus |
 | --- | --- | --- |
+| 2026-12-29 | [Can the hero take part in a complete army battle?](entries/2026-12-29-lane-battle.md) | Troop waves, automatic melee, bases, results, hero respawn, and inherited controls |
 | 2026-12-29 | [Will later checkpoints preserve the revised controls?](entries/2026-12-29-spec-ticket-sync.md) | Carrying selection, attack timing, and command rules into remaining tickets |
 | 2026-12-29 | [Can the units be easier to click?](entries/2026-12-29-unit-picking.md) | Larger selection footprints and predictable overlap priority |
 | 2026-12-29 | [How quickly should an attack start?](entries/2026-12-29-windup-tuning.md) | Adjustable wind-up and a fixed attack interval |

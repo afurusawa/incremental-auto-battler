@@ -14,6 +14,10 @@ func _run() -> void:
 		viewport.add_child(scene)
 		await process_frame
 		await process_frame
+		# Defined combat stats add a fourth line; test the expanded inspector as well.
+		scene.battle.inspected_unit_id = 2
+		await process_frame
+		await process_frame
 		var screen := Rect2(Vector2.ZERO, Vector2(size))
 		for node: Node in scene.find_children("*", "Control", true, false):
 			var control := node as Control

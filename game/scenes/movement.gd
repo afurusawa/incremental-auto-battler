@@ -2,14 +2,16 @@ extends Node3D
 ## Translates real input into the same Battle rules used by the scenarios.
 
 const BattleRules = preload("res://battle/battle.gd")
-const EnemyView = preload("res://scenes/enemy_view.gd")
+const UnitView = preload("res://scenes/unit_view.gd")
+
+@export var lane_tuning: BattleRules.LaneTuning = BattleRules.LaneTuning.new()
 
 var battle: BattleRules = BattleRules.new()
 var chosen_mode: BattleRules.Mode = BattleRules.Mode.WASD
 var running: bool = false
 var attempt: int = 0
 var attack_move_armed: bool = false
-var enemies: Array[EnemyView] = []
+var unit_views: Array[UnitView] = []
 var release_until: float = 0.0
 var observed_releases: int = 0
 var muzzle: MeshInstance3D
@@ -28,9 +30,14 @@ var projectile: MeshInstance3D
 @onready var attack_stats: Label = %Subtitle
 @onready var windup: SpinBox = %Windup
 @onready var reset_windup: Button = %ResetWindup
+@onready var battle_status: Label = %BattleStatus
 
 func _ready() -> void:
 	camera.look_at(Vector3.ZERO)
+	battle.tuning = lane_tuning
+	battle.restart(chosen_mode)
+	$Hero/Body.hide()
+	$Hero/Visor.hide()
 	_add_grid()
 	_add_encounter()
 	wasd.pressed.connect(_choose.bind(BattleRules.Mode.WASD))
@@ -74,7 +81,8 @@ func _input(event: InputEvent) -> void:
 		_choose(BattleRules.Mode.RIGHT_CLICK)
 	elif event.is_action_pressed("restart_attempt") or event.is_action_pressed("start_attempt"):
 		_restart()
-	elif running and battle.mode == BattleRules.Mode.RIGHT_CLICK and event.is_action_pressed("attack_move"):
+	elif running and battle.hero_unit.health > 0 and battle.outcome == BattleRules.Outcome.PLAYING \
+		and battle.mode == BattleRules.Mode.RIGHT_CLICK and event.is_action_pressed("attack_move"):
 		attack_move_armed = true
 		_update_combat_message()
 	elif attack_move_armed and event.is_action_pressed("cancel_command"):
@@ -165,14 +173,14 @@ func _unit_at(screen_point: Vector2) -> int:
 	var footprint_id: int = -1
 	var nearest_body: float = INF
 	var nearest_footprint: float = INF
-	for index: int in enemies.size():
-		if not battle.units[index].visible:
+	for index: int in unit_views.size():
+		if not unit_views[index].visible:
 			continue
-		var body_distance: float = enemies[index].body_hit_distance(screen_point, camera)
+		var body_distance: float = unit_views[index].body_hit_distance(screen_point, camera)
 		if body_distance < nearest_body:
 			nearest_body = body_distance
 			body_id = index
-		var footprint_distance: float = enemies[index].footprint_distance_squared(screen_point, camera)
+		var footprint_distance: float = unit_views[index].footprint_distance_squared(screen_point, camera)
 		if footprint_distance < nearest_footprint:
 			nearest_footprint = footprint_distance
 			footprint_id = index
@@ -191,14 +199,17 @@ func _physics_process(delta: float) -> void:
 		var steering: Vector2 = Vector2.ZERO if _editing_windup() else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		battle.steer(steering)
 		battle.advance(delta)
+		if battle.hero_unit.health <= 0 or battle.outcome != BattleRules.Outcome.PLAYING:
+			attack_move_armed = false
 	_present()
 
 func _present() -> void:
+	_sync_unit_views()
 	hero.position = Vector3(battle.hero_position.x, 0.0, battle.hero_position.y)
 	destination.visible = running and battle.has_destination
 	destination.position = Vector3(battle.destination.x, 0.03, battle.destination.y)
-	for index: int in enemies.size():
-		enemies[index].present(
+	for index: int in unit_views.size():
+		unit_views[index].present(
 			battle.units[index],
 			running and battle.attack_target_id == index,
 			battle.inspected_unit_id == index,
@@ -207,7 +218,7 @@ func _present() -> void:
 	if battle.shots_released > observed_releases:
 		release_until = battle.elapsed + 0.25
 	observed_releases = battle.shots_released
-	muzzle.visible = running and battle.elapsed < release_until
+	muzzle.visible = running and battle.outcome == BattleRules.Outcome.PLAYING and battle.hero_unit.health > 0 and battle.elapsed < release_until
 	muzzle.position = hero.position + Vector3(0, 1.45, 0)
 	projectile.visible = running and not battle.shots.is_empty()
 	if projectile.visible:
@@ -217,6 +228,8 @@ func _present() -> void:
 		projectile.position = Vector3(point.x, 1.1, point.y)
 	_update_inspector()
 	_update_combat_message()
+	_update_battle_status()
+	_update_controls()
 
 func _update_inspector() -> void:
 	var unit_id: int = battle.inspected_unit_id
@@ -226,10 +239,34 @@ func _update_inspector() -> void:
 	var unit: BattleRules.Unit = battle.units[unit_id]
 	var side: String = "ENEMY" if unit.team == BattleRules.Team.ENEMY else "ALLY"
 	inspector.text = "%s\n%s  /  %s\nHEALTH  %d / %d" % [unit.display_name, side, unit.unit_type, unit.health, unit.max_health]
+	if unit.damage > 0:
+		inspector.text += "\n%d dmg / %.2fm / %.1fs" % [unit.damage, unit.attack_range, unit.attack_interval]
+
+func _update_battle_status() -> void:
+	var headline: String = "Destroy the enemy base"
+	if battle.outcome == BattleRules.Outcome.VICTORY:
+		headline = "VICTORY / Enemy base destroyed / R to restart"
+	elif battle.outcome == BattleRules.Outcome.DEFEAT:
+		headline = "DEFEAT / Home base destroyed / R to restart"
+	elif battle.hero_unit.health <= 0:
+		headline = "HERO DEFEATED / Respawn in %.1fs / Army continues" % maxf(0.0, battle.respawn_at - battle.elapsed)
+	var living: int = 0
+	for unit: BattleRules.Unit in battle.units:
+		if unit.kind == BattleRules.Kind.MELEE and unit.health > 0:
+			living += 1
+	battle_status.text = "%s\nHome %d / %d   |   Enemy %d / %d   |   Hero %d / %d\n%02d:%02d   Wave %d   Next in %.1fs   Troops %d" % [
+		headline, battle.units[0].health, battle.units[0].max_health,
+		battle.units[1].health, battle.units[1].max_health, battle.hero_unit.health, battle.hero_unit.max_health,
+		int(battle.elapsed) / 60, int(battle.elapsed) % 60, battle.waves_spawned,
+		maxf(0.0, battle.next_wave_at - battle.elapsed), living,
+	]
 
 func _update_combat_message() -> void:
 	if not running:
 		combat.text = "Choose a mode and Start. Both modes share the encounter and attack timing."
+		return
+	if battle.outcome != BattleRules.Outcome.PLAYING or battle.hero_unit.health <= 0:
+		combat.text = "Restart [R] for a fresh battle." if battle.outcome != BattleRules.Outcome.PLAYING else "Waiting to respawn at home. Battle time and waves continue."
 		return
 	if attack_move_armed:
 		combat.text = "ATTACK-MOVE ARMED  /  Left-click ground or enemy  /  Esc cancels"
@@ -264,10 +301,7 @@ func _update_combat_message() -> void:
 		combat.text = "%s%s" % [attack_state, " / MOVING" if battle.is_moving() else ""]
 
 func _add_encounter() -> void:
-	for index: int in battle.units.size():
-		var view := EnemyView.new()
-		add_child(view)
-		enemies.append(view)
+	_sync_unit_views()
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.albedo_color = Color(1, 0.77, 0.12)
@@ -284,6 +318,15 @@ func _add_encounter() -> void:
 		else:
 			projectile = view
 
+func _sync_unit_views() -> void:
+	while unit_views.size() > battle.units.size():
+		var view: UnitView = unit_views.pop_back()
+		view.free()
+	while unit_views.size() < battle.units.size():
+		var view := UnitView.new()
+		add_child(view)
+		unit_views.append(view)
+
 func _update_controls() -> void:
 	var chosen: String = "WASD" if chosen_mode == BattleRules.Mode.WASD else "Right-click"
 	start.text = "Restart [R]" if running else "Start [Enter]"
@@ -292,7 +335,8 @@ func _update_controls() -> void:
 		hint.text = "Choose a mode, then Start. Unit inspection and the attack order are separate."
 		return
 	var active: String = "WASD" if battle.mode == BattleRules.Mode.WASD else "Right-click"
-	status.text = "ATTEMPT %02d  /  Playing: %s  /  Next restart: %s" % [attempt, active, chosen]
+	var phase: String = "Playing" if battle.outcome == BattleRules.Outcome.PLAYING else "Finished"
+	status.text = "ATTEMPT %02d  /  %s: %s  /  Next restart: %s" % [attempt, phase, active, chosen]
 	if battle.mode == BattleRules.Mode.WASD:
 		hint.text = "WASD: move / Click enemy: inspect + target / A moves left / R restarts"
 	else:
