@@ -6,7 +6,9 @@ The repository now has one review procedure in `docs/agents/review.md`, reached 
 
 Each task records its exact reviewed commit, reviewer identities, findings and dispositions, checks, and remaining gaps in `docs/reviews/`. A later code or instruction change gets a new review; committing the review result itself does not create an endless review requirement. Ticket completion follows authorized delivery to `main` and retains unfinished human acceptance work.
 
-This change uses repository-owned instructions and existing review tools. The checkout already contains lane-battle commits and unrelated skill/lockfile edits from another task. Those edits are outside this change. The review record for this procedure will document the independent checks of this task's diff.
+This change uses repository-owned instructions and existing review tools. The checkout already contains lane-battle commits and unrelated skill/lockfile edits from another task. Those edits are outside this change. Two fresh reviewer agents independently checked the procedure's committed diff: Standards and Spec both returned no findings. The [review record](../../reviews/2026-12-30-review-process.md) identifies the exact revision, reviewers, scope, and evidence.
+
+Setup validation failed because three pre-existing lockfile edits lack matching pinned `ref` fields. The same validator passed when supplied the committed lockfile in memory, without changing any working file. This isolates the issue; the working-tree check remains failed. No gameplay checks or human playtests were rerun for this documentation change.
 
 ## Notes to fill in
 
