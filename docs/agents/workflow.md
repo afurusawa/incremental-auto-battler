@@ -12,6 +12,8 @@ Honor the user decisions required by each skill. Continue routine work within an
 
 When game code begins, keep simulation rules separate from presentation and networking so automated scenarios can exercise the same rules.
 
+Before handing back implementation or shipping it, complete [independent review](review.md). Use two fresh reviewers for spec and standards, verify their findings, and record the exact reviewed revision and outcomes. Review substantive fixes before declaring completion. Review does not authorize a push or merge that the user has not requested.
+
 ## Progress journal
 
 Before handing back completed project setup, a consequential design decision, or a gameplay checkpoint, update the [development journal](../devlog/index.md) and add or revise its dated entry. Reconstruct missed notes from the approved issue, current diff, commit history, and verification records.

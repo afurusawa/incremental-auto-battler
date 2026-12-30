@@ -7,6 +7,7 @@ Use Matt's skills for planning and delivery, and Godot skills for the technical 
 ## Read when needed
 
 - Project setup, planning, implementation, gameplay verification, or performance work: `docs/agents/workflow.md`.
+- Implementation completion, code review, or shipping: `docs/agents/review.md`.
 - Movement, restart, or HUD verification: `.agents/skills/verify-game/SKILL.md`.
 - Godot work: `tools/toolchain.json` for the pinned engine version.
 - Tracker operations: `docs/agents/issue-tracker.md`; triage also uses `docs/agents/triage-labels.md`.
