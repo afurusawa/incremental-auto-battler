@@ -8,7 +8,7 @@ Each task records its exact reviewed commit, reviewer identities, findings and d
 
 This change uses repository-owned instructions and existing review tools. The checkout already contains lane-battle commits and unrelated skill/lockfile edits from another task. Those edits are outside this change. Two fresh reviewer agents independently checked the procedure's committed diff: Standards and Spec both returned no findings. The [review record](../../reviews/2026-12-30-review-process.md) identifies the exact revision, reviewers, scope, and evidence.
 
-Setup validation failed because three pre-existing lockfile edits lack matching pinned `ref` fields. The same validator passed when supplied the committed lockfile in memory, without changing any working file. This isolates the issue; the working-tree check remains failed. No gameplay checks or human playtests were rerun for this documentation change.
+At the time this review-process change was recorded, setup validation failed because three lockfile entries lacked matching pinned `ref` fields. The user then asked to fix and publish that setup issue. The lock entries now have matching refs, use the repository's default symlink install mode, and include the `retro-explain` content pinned by its hash. The standard setup check passes. See the [lockfile review record](../../reviews/2026-12-30-skill-lockfile.md). No gameplay checks or human playtests were needed for this setup change.
 
 ## Notes to fill in
 
