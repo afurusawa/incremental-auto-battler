@@ -10,7 +10,8 @@ Explain the latest retro in the current conversation, or the retro the user iden
 
 Keep the retro’s order and cover each recommendation. For each:
 
-- Use a short, everyday heading. Lead with one concise, plain-language sentence describing the practical outcome for the user or project, then explain the problem it addresses.
+- Give each recommendation a short, everyday heading that names its practical benefit, such as “Spend less time waiting when a review gets stuck.” Start with the incident: what the agent was expected to finish, what it did instead, and what remained unfinished.
+- Explain unfamiliar terms through the action they describe, then connect that action to its effect. For example, commands that only print “stop” or “done” do not inspect the code or produce a review; repeating them leaves the review unfinished and makes the user wait again without progress. Keep causes grounded in the retro and available evidence; describe an unknown cause as unknown instead of guessing.
 - State the specific changes proposed: what would be added, edited, or removed, and where. Name relevant files, commands, checks, or instructions and explain their purpose.
 - Give a concrete example showing what would happen differently after those changes. Show the actual proposed edit or behavior, beyond its general benefit. For an instruction change, show sample wording; for a tool change, show sample input and output.
 
