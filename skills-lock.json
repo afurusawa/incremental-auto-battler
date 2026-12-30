@@ -233,9 +233,10 @@
       "sourceType": "github"
     },
     "optimize-tests": {
-      "commit": "f4c03f53986e7001241d7e63ecfba7c3a29d2f62",
+      "commit": "c197e0adb84d02c274431288b35740fc938f2232",
       "computedHash": "c98737b6176f3615f559c66eb6ba415d003f996fe79dca5c4b8b8f491a0ca293",
-      "ref": "f4c03f53986e7001241d7e63ecfba7c3a29d2f62",
+      "installMode": "copy",
+      "ref": "c197e0adb84d02c274431288b35740fc938f2232",
       "skillPath": "skills/optimize-tests/SKILL.md",
       "source": "afurusawa/skills",
       "sourceType": "github"
@@ -297,9 +298,10 @@
       "sourceType": "github"
     },
     "retro-explain": {
-      "commit": "f4c03f53986e7001241d7e63ecfba7c3a29d2f62",
-      "computedHash": "b18157e1acde4ef3700725d5ba34e47eea7c729a077afefbd78b2780d4a0bc2c",
-      "ref": "f4c03f53986e7001241d7e63ecfba7c3a29d2f62",
+      "commit": "c197e0adb84d02c274431288b35740fc938f2232",
+      "computedHash": "9ea6272367945a6193d23306b0a7d1a4dc7dc9296eaeae12fb76216cb15d118c",
+      "installMode": "copy",
+      "ref": "c197e0adb84d02c274431288b35740fc938f2232",
       "skillPath": "skills/retro-explain/SKILL.md",
       "source": "afurusawa/skills",
       "sourceType": "github"
@@ -329,9 +331,10 @@
       "sourceType": "github"
     },
     "to-product-owner": {
-      "commit": "f4c03f53986e7001241d7e63ecfba7c3a29d2f62",
+      "commit": "c197e0adb84d02c274431288b35740fc938f2232",
       "computedHash": "a5412d7850186e6bac68352c5eb8eadd41cf91e0d641085fd3484489197bf2c7",
-      "ref": "f4c03f53986e7001241d7e63ecfba7c3a29d2f62",
+      "installMode": "copy",
+      "ref": "c197e0adb84d02c274431288b35740fc938f2232",
       "skillPath": "skills/to-product-owner/SKILL.md",
       "source": "afurusawa/skills",
       "sourceType": "github"
