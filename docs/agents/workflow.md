@@ -22,6 +22,14 @@ Write for the user's future self and for readers who are new to game development
 
 For a rendered game feature, inspect the real screenshots from the relevant `.scratch/` run, then copy one to three representative frames into `docs/devlog/images/` with descriptive captions. Keep the original run evidence under `.scratch/`. Record when rendered evidence or human playtesting is unavailable. Setup-only work can use text evidence.
 
+Once the dated entry and its selected screenshots are ready, hand off the checkpoint to the portfolio. Use a local portfolio checkout that contains the importer and run this from its root:
+
+```sh
+node scripts/import-game-journal.mjs "<absolute path to docs/devlog/entries/YYYY-MM-DD-checkpoint.md>" "<focus from the journal index>"
+```
+
+Keep the journal filename stable and use standalone Markdown image links to the selected files in `../images/`. Confirm the importer reports `Created draft` or `Already exists`. Report the portfolio draft path, or report the failed handoff if the checkout or command is unavailable. Leave publication and pushing to Andrew.
+
 ## Verification
 
 Setup checks establish repository and toolchain readiness. Report automated game checks, rendered interaction, human playtesting, and performance measurements separately; claim only what was observed.
