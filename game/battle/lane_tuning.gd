@@ -13,3 +13,7 @@ extends Resource
 @export_range(0.5, 4.0, 0.1) var troop_speed: float = 1.6
 @export_range(0.5, 2.0, 0.05) var melee_range: float = 1.25
 @export_range(2.0, 8.0, 0.5) var acquisition_range: float = 5.0
+@export_range(1.0, 20.0, 0.5) var burst_range: float = 8.0
+@export_range(0.5, 8.0, 0.1) var burst_radius: float = 2.5
+@export_range(1, 300, 1) var burst_damage: int = 45
+@export_range(0.5, 30.0, 0.5) var burst_cooldown: float = 6.0

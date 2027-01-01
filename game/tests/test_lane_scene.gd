@@ -18,14 +18,20 @@ func check(condition: bool, message: String) -> void:
 		failed += 1
 		push_error("FAIL " + message)
 
-func press(key: Key) -> void:
+func press(key: Key, unicode: int = 0) -> void:
 	var event := InputEventKey.new()
 	event.keycode = key
 	event.physical_keycode = key
+	event.unicode = unicode
 	event.pressed = true
 	root.push_input(event)
 	event = event.duplicate()
 	event.pressed = false
+	root.push_input(event)
+
+func aim(point: Vector3) -> void:
+	var event := InputEventMouseMotion.new()
+	event.position = scene.camera.unproject_position(point)
 	root.push_input(event)
 
 func click(point: Vector3, right: bool = false) -> void:
@@ -121,6 +127,124 @@ func _run() -> void:
 	check(scene.battle.outcome == BattleRules.Outcome.PLAYING and scene.battle.units.size() == 3,
 		"restart from defeat returns to the same initial battle")
 	await capture("06-fresh-battle")
+	await test_burst_inputs()
 	scene.free()
 	print("Lane scene: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)
+
+func test_burst_inputs() -> void:
+	await fresh()
+	var steering := InputEventKey.new()
+	steering.physical_keycode = KEY_A
+	steering.pressed = true
+	Input.parse_input_event(steering)
+	await create_timer(0.08).timeout
+	var start_x: float = scene.battle.hero_position.x
+	var invalid := Vector3(10, 0, 0)
+	aim(invalid)
+	press(KEY_Q)
+	check(scene.battle.burst_aiming and scene.burst_preview.visible and "Out of range" in scene.burst_status.text,
+		"Q follows the pointer with an invalid preview beyond range")
+	check(scene.burst_preview.position.distance_to(invalid) < 0.05, "the preview projects to the aimed ground point")
+	click(invalid)
+	check(scene.battle.burst_aiming and scene.battle.burst_cooldown_remaining() == 0.0,
+		"invalid click leaves the WASD preview open")
+	await capture("07-burst-out-of-range")
+	press(KEY_ESCAPE)
+	check(not scene.battle.burst_aiming, "Escape cancels WASD preview")
+	press(KEY_Q)
+	click(Vector3(1, 0, 0), true)
+	check(not scene.battle.burst_aiming and scene.battle.is_moving(), "right-click cancels WASD aim while A steers")
+	var point := Vector3(-0.7, 0, 4)
+	aim(point)
+	press(KEY_Q)
+	await create_timer(0.08).timeout
+	await capture("08-burst-wasd-aim")
+	click(point)
+	check(scene.burst_impact.visible and scene.battle.burst_cooldown_remaining() > 0.0
+		and scene.battle.inspected_unit_id == -1, "WASD click confirms burst without inspection")
+	await capture("09-burst-impact")
+	await create_timer(0.08).timeout
+	check(scene.battle.hero_position.x < start_x and scene.battle.is_moving(),
+		"holding A moves the WASD hero through aiming and casting")
+	steering = steering.duplicate()
+	steering.pressed = false
+	Input.parse_input_event(steering)
+	press(KEY_Q)
+	check(not scene.battle.burst_aiming, "Q cannot rearm burst during cooldown")
+
+	press(KEY_2)
+	press(KEY_R)
+	var destination := Vector3(8, 0, 0)
+	click(destination, true)
+	var start: Vector2 = scene.battle.hero_position
+	press(KEY_Q)
+	await create_timer(0.12).timeout
+	check(scene.battle.hero_position.distance_to(start) > 0.25 and scene.battle.has_destination,
+		"click-mode hero keeps following its destination while aiming")
+	press(KEY_ESCAPE)
+	check(not scene.battle.burst_aiming and scene.battle.destination == Vector2(8, 0), "Escape preserves the click-mode route")
+	press(KEY_Q)
+	press(KEY_A)
+	click(destination)
+	check(not scene.battle.burst_aiming and scene.battle.order == BattleRules.Order.ATTACK_MOVE,
+		"Q then A then ground click issues attack-move")
+	press(KEY_Q)
+	click(Vector3(-8, 0, 0), true)
+	check(not scene.battle.burst_aiming and scene.battle.order == BattleRules.Order.MOVE
+		and scene.battle.destination.x < -7.9, "right-click cancels aim and replaces the ground order")
+	press(KEY_Q)
+	click(Vector3(0.8, 0, -7), true)
+	check(not scene.battle.burst_aiming and scene.battle.order == BattleRules.Order.DIRECT_TARGET
+		and scene.battle.attack_target_id == BattleRules.ENEMY_BASE,
+		"right-click cancels aim and pursues an enemy picked by its footprint")
+
+	scene.battle.hero_position = Vector2(0, -2)
+	await physics_frame
+	await process_frame
+	var enemy_health: int = scene.battle.units[BattleRules.ENEMY_BASE].health
+	var footprint := Vector3(0.8, 0, -7)
+	var body := Vector3(0, 1.1, -7)
+	press(KEY_A)
+	aim(footprint)
+	press(KEY_Q)
+	check(scene.burst_preview.position.distance_to(footprint) < 0.05 and "Left-click to cast" in scene.burst_status.text,
+		"the valid preview follows the pointer over the footprint")
+	await capture("10-burst-click-aim")
+	click(footprint)
+	check(not scene.attack_move_armed and scene.battle.units[BattleRules.ENEMY_BASE].health == enemy_health - 45
+		and scene.burst_impact.position.x > 0.7 and scene.battle.order == BattleRules.Order.DIRECT_TARGET,
+		"A then Q casts at the pointed footprint and keeps the existing attack order")
+	press(KEY_R)
+	check(not scene.burst_impact.visible and scene.battle.burst_cooldown_remaining() == 0.0,
+		"restart clears the impact and restores burst readiness")
+	scene.battle.hero_position = Vector2(0, -2)
+	aim(body)
+	press(KEY_Q)
+	click(body)
+	check(scene.burst_impact.visible and scene.battle.inspected_unit_id == -1
+		and absf(scene.burst_impact.position.z + 7.0) > 0.1,
+		"body click casts at the ground ray rather than the unit center")
+	press(KEY_R)
+	click(destination, true)
+	press(KEY_Q)
+	click(Vector3(1, 0, 1))
+	start = scene.battle.hero_position
+	await create_timer(0.12).timeout
+	check(scene.burst_impact.visible and scene.battle.hero_position.distance_to(start) > 0.25
+		and scene.battle.order == BattleRules.Order.MOVE, "confirmed burst leaves click-mode movement running")
+	press(KEY_R)
+	var field: LineEdit = scene.windup.get_line_edit()
+	field.grab_focus()
+	press(KEY_Q)
+	press(KEY_A)
+	field.select_all()
+	press(KEY_0, 48)
+	press(KEY_PERIOD, 46)
+	press(KEY_3, 51)
+	press(KEY_0, 48)
+	press(KEY_ENTER)
+	await process_frame
+	check(not scene.battle.burst_aiming and not scene.attack_move_armed
+		and is_equal_approx(scene.battle.attack_windup, 0.3),
+		"wind-up editing accepts a number without arming a gameplay command")
