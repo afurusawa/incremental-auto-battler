@@ -73,6 +73,7 @@ func _run() -> void:
 	await create_timer(0.5).timeout
 	check(scene.battle.outcome == BattleRules.Outcome.VICTORY and "VICTORY" in scene.battle_status.text,
 		"the playable scene displays victory after a clicked enemy base takes lethal hero damage")
+	check("Unavailable" in scene.burst_status.text, "victory disables burst readiness")
 	await capture("01-victory")
 	scene.windup.value = 0.4
 	press(KEY_2)
@@ -99,6 +100,7 @@ func _run() -> void:
 	check(scene.battle.hero_unit.health == 0 and "HERO DEFEATED" in scene.battle_status.text,
 		"scene shows hero defeat and the respawn countdown")
 	check(not scene.unit_views[BattleRules.HERO].visible, "defeated hero disappears from the battlefield")
+	check("Unavailable" in scene.burst_status.text, "respawn delay disables burst readiness")
 	await capture("03-hero-defeated")
 	# Remove the fixture's attacker from home before the hero returns.
 	scene.battle.units[6].position = Vector2(12, -7)
@@ -134,6 +136,10 @@ func _run() -> void:
 
 func test_burst_inputs() -> void:
 	await fresh()
+	scene.battle.hero_position = Vector2(0, -3)
+	await physics_frame
+	await process_frame
+	click(Vector3(0, 1.1, -7))
 	var steering := InputEventKey.new()
 	steering.physical_keycode = KEY_A
 	steering.pressed = true
@@ -155,18 +161,22 @@ func test_burst_inputs() -> void:
 	press(KEY_Q)
 	click(Vector3(1, 0, 0), true)
 	check(not scene.battle.burst_aiming and scene.battle.is_moving(), "right-click cancels WASD aim while A steers")
-	var point := Vector3(-0.7, 0, 4)
+	var point := Vector3(-0.7, 0, -3)
 	aim(point)
 	press(KEY_Q)
 	await create_timer(0.08).timeout
 	await capture("08-burst-wasd-aim")
 	click(point)
 	check(scene.burst_impact.visible and scene.battle.burst_cooldown_remaining() > 0.0
-		and scene.battle.inspected_unit_id == -1, "WASD click confirms burst without inspection")
+		and scene.battle.inspected_unit_id == BattleRules.ENEMY_BASE
+		and scene.battle.attack_target_id == BattleRules.ENEMY_BASE, "WASD burst preserves inspection and the attack target")
 	await capture("09-burst-impact")
 	await create_timer(0.08).timeout
 	check(scene.battle.hero_position.x < start_x and scene.battle.is_moving(),
 		"holding A moves the WASD hero through aiming and casting")
+	await create_timer(0.25).timeout
+	check(scene.battle.units[BattleRules.ENEMY_BASE].health == 875 and scene.battle.is_moving(),
+		"the selected enemy takes basic attack damage while the WASD hero aims, casts, and moves")
 	steering = steering.duplicate()
 	steering.pressed = false
 	Input.parse_input_event(steering)
@@ -233,6 +243,12 @@ func test_burst_inputs() -> void:
 	await create_timer(0.12).timeout
 	check(scene.burst_impact.visible and scene.battle.hero_position.distance_to(start) > 0.25
 		and scene.battle.order == BattleRules.Order.MOVE, "confirmed burst leaves click-mode movement running")
+	press(KEY_A)
+	press(KEY_Q)
+	click(Vector3(-8, 0, 0))
+	check(not scene.attack_move_armed and not scene.battle.burst_aiming
+		and scene.battle.order == BattleRules.Order.MOVE and scene.battle.destination.x > 7.9,
+		"Q during cooldown disarms A and leaves the existing route")
 	press(KEY_R)
 	var field: LineEdit = scene.windup.get_line_edit()
 	field.grab_focus()

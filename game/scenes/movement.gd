@@ -98,8 +98,8 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed("restart_attempt") or event.is_action_pressed("start_attempt"):
 		_restart()
 	elif running and event.is_action_pressed("select_burst"):
-		if battle.select_burst():
-			attack_move_armed = false
+		attack_move_armed = false
+		battle.select_burst()
 		_present()
 	elif running and battle.hero_unit.health > 0 and battle.outcome == BattleRules.Outcome.PLAYING \
 		and battle.mode == BattleRules.Mode.RIGHT_CLICK and event.is_action_pressed("attack_move"):
@@ -306,6 +306,8 @@ func _present_burst() -> void:
 		burst_status.text = "BURST [Q]  /  %.1fs cooldown%s" % [
 			cooldown, "  /  CAST" if burst_impact.visible else "",
 		]
+	elif running and (battle.hero_unit.health <= 0 or battle.outcome != BattleRules.Outcome.PLAYING):
+		burst_status.text = "BURST [Q]  /  Unavailable"
 	else:
 		burst_status.text = "BURST [Q]  /  Ready"
 
