@@ -6,14 +6,20 @@ Both sides spawn three melee fighters and one Marksman every ten seconds after t
 
 At the 0.15-second wind-up, both idle runs reached the three-minute observation limit with full bases. Both scripted support runs advanced to the enemy base and won at about 90 seconds, with 32?33 living army units, including any Bombardier, at the highest one-second sample. At 60 seconds, idle runs had four living allies and the opposing base still had 2,200 health. Intervention runs had 16?17 living allies and had reduced the opposing base to 1,545?1,553 health. The scripts use basic attacks, Burst damage, Rally protection, and movement away from incoming fire. These observations show what that package of actions can accomplish in the shared battle rules.
 
-Use the [playtest worksheet](../../planning/control-comparison.md) to repeat the comparison manually. Engine-injected inputs and native Windows inputs exercise controls, while the scripts above measure battle outcomes. See the [verification and review record](../../reviews/2027-01-02-control-comparison.md) for the exact runs. Human playtesting and frame-rate measurements are pending.
+Use the [playtest worksheet](../../planning/control-comparison.md) to repeat the comparison manually. Engine-injected inputs and native Windows inputs exercise controls, while the scripts above measure battle outcomes. See the [verification and review record](../../reviews/2027-01-02-control-comparison.md) for the exact runs. Andrew has shared an initial playtest observation. The paired simulations provide the unit counts and battle outcomes. Frame rate was not measured.
 
 ![WASD: the incoming shot marks the hero's location while the Bombardier remains targeted.](../images/2027-01-02-comparison-warning.png)
 
 ![Rendered fixture: both opposing Marksmen release shots along the left of the lane.](../images/2027-01-02-comparison-marksmen.png)
 
-## Notes to fill in
+## Andrew's initial playtest
 
-- Did you see the Bombardier's projectile land at the moment you expected? Could you follow both armies' Marksman shots?
-- Did the larger click area select the unit you meant, and did the 0.15-second wind-up feel responsive?
-- Which actions felt easier in each mode? What would make a second comparison fairer?
+Andrew found WASD easier to maneuver in combat because he could attack while moving. He also found that the faster hero could run behind the enemy line and pick off ranged units unopposed.
+
+Andrew said targeting feels good for now with the pill-shaped units. He found the Bombardier's attack warning intuitive and liked how it felt.
+
+Andrew suggested that army size, unit variety, or which targets troops prioritize might make that route harder. Those are possible explanations to test. He felt the prototype was too early to tell which would matter. This observation establishes a practical advantage for WASD under the current rules and leaves the long-term control choice open.
+
+## Readability in a crowd
+
+Andrew found the 0.15-second wind-up felt fine. Marksman shots were a little hard to follow once units crowded together, and the health number over every unit added clutter. He pointed out that the eventual weapon and its visual effects, such as a bow versus a gun, could change how the shots read. Projectile effects and the amount of overhead health information are follow-up questions for the next visual pass.
