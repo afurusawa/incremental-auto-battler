@@ -6,6 +6,7 @@ enum Mode { WASD, RIGHT_CLICK }
 enum Team { ALLY, ENEMY }
 enum Kind { UNIT, BASE, HERO, MELEE }
 enum Order { NONE, MOVE, WASD_TARGET, DIRECT_TARGET, ATTACK_MOVE }
+enum ClickCommand { NONE, ATTACK_MOVE, BURST, RALLY }
 enum Outcome { PLAYING, VICTORY, DEFEAT }
 
 const LaneTuning = preload("res://battle/lane_tuning.gd")
@@ -33,6 +34,7 @@ class Unit extends RefCounted:
 	var position: Vector2
 	var health: int
 	var max_health: int
+	var protected_until: float = 0.0
 	var damage: int = 0
 	var attack_range: float = 0.0
 	var attack_interval: float = 0.0
@@ -57,6 +59,9 @@ class Unit extends RefCounted:
 		position = point
 		health = starting_health
 		max_health = starting_health
+
+	func is_protected_at(time: float) -> bool:
+		return time < protected_until
 
 class Shot extends RefCounted:
 	var target: int
@@ -98,8 +103,15 @@ var next_wave_at: float = 2.0
 var waves_spawned: int = 0
 var outcome: Outcome = Outcome.PLAYING
 var respawn_at: float = -1.0
-var burst_aiming: bool = false
+var click_command: ClickCommand = ClickCommand.NONE
+var burst_aiming: bool:
+	get:
+		return click_command == ClickCommand.BURST
+var rally_aiming: bool:
+	get:
+		return click_command == ClickCommand.RALLY
 var burst_ready_at: float = 0.0
+var rally_ready_at: float = 0.0
 
 func _init() -> void:
 	restart(Mode.WASD)
@@ -131,30 +143,67 @@ func restart(chosen_mode: Mode) -> void:
 	elapsed = 0.0
 	next_attack_at = 0.0
 	release_at = -1.0
-	cancel_ability()
+	cancel_click_command()
 	burst_ready_at = 0.0
+	rally_ready_at = 0.0
 
 func burst_cooldown_remaining() -> float:
 	return maxf(0.0, burst_ready_at - elapsed)
 
+func rally_cooldown_remaining() -> float:
+	return maxf(0.0, rally_ready_at - elapsed)
+
 func select_burst() -> bool:
-	if not _hero_can_act() or burst_cooldown_remaining() > 0.0000001:
+	return _select_ability(ClickCommand.BURST, burst_cooldown_remaining())
+
+func select_rally() -> bool:
+	return _select_ability(ClickCommand.RALLY, rally_cooldown_remaining())
+
+func _select_ability(command: ClickCommand, cooldown: float) -> bool:
+	cancel_click_command()
+	if not _hero_can_act() or cooldown > 0.0000001:
 		return false
-	burst_aiming = true
+	click_command = command
 	return true
 
+func arm_attack_move() -> void:
+	if mode == Mode.RIGHT_CLICK and _hero_can_act():
+		click_command = ClickCommand.ATTACK_MOVE
+
 func cancel_ability() -> void:
-	burst_aiming = false
+	if burst_aiming or rally_aiming:
+		cancel_click_command()
+
+func cancel_click_command() -> void:
+	click_command = ClickCommand.NONE
 
 func can_place_burst(point: Vector2) -> bool:
-	return burst_aiming and _hero_can_act() \
+	return burst_aiming and _can_place_ability(point, tuning.burst_range)
+
+func can_place_rally(point: Vector2) -> bool:
+	return rally_aiming and _can_place_ability(point, tuning.rally_range)
+
+func _can_place_ability(point: Vector2, cast_range: float) -> bool:
+	return _hero_can_act() \
 		and point.abs().x <= GROUND_LIMIT.x and point.abs().y <= GROUND_LIMIT.y \
-		and hero_position.distance_squared_to(point) <= tuning.burst_range * tuning.burst_range
+		and hero_position.distance_squared_to(point) <= cast_range * cast_range
+
+func confirm_rally(point: Vector2) -> bool:
+	if not can_place_rally(point):
+		return false
+	cancel_click_command()
+	rally_ready_at = elapsed + tuning.rally_cooldown
+	var radius_squared: float = tuning.rally_radius * tuning.rally_radius
+	for unit: Unit in units:
+		if unit.kind == Kind.MELEE and unit.team == Team.ALLY and unit.health > 0 \
+			and unit.position.distance_squared_to(point) <= radius_squared:
+			unit.protected_until = elapsed + tuning.rally_duration
+	return true
 
 func confirm_burst(point: Vector2) -> bool:
 	if not can_place_burst(point):
 		return false
-	cancel_ability()
+	cancel_click_command()
 	burst_ready_at = elapsed + tuning.burst_cooldown
 	var radius_squared: float = tuning.burst_radius * tuning.burst_radius
 	for unit: Unit in units:
@@ -394,7 +443,10 @@ func _advance_troops(seconds: float) -> void:
 		if distance > troop.attack_range:
 			point = point.move_toward(target.position, minf(troop.speed * seconds, distance - troop.attack_range))
 		elif elapsed + 0.0000001 >= troop.next_attack_at:
-			damage[target_id] = damage.get(target_id, 0) + troop.damage
+			var hit: int = troop.damage
+			if target.is_protected_at(elapsed):
+				hit = floori(hit * (100 - tuning.rally_reduction_percent) / 100.0)
+			damage[target_id] = damage.get(target_id, 0) + hit
 			troop.next_attack_at = elapsed + troop.attack_interval
 			troop.attack_until = elapsed + 0.2
 		# Gentle spacing between allies, without blocking the hero or reserving movement cells.
@@ -459,6 +511,6 @@ func _update_battle_state() -> void:
 
 func _clear_hero_actions() -> void:
 	_clear_attack_order()
-	cancel_ability()
+	cancel_click_command()
 	_steering = Vector2.ZERO
 	inspected_unit_id = -1

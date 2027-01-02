@@ -17,3 +17,9 @@ extends Resource
 @export_range(0.5, 8.0, 0.1) var burst_radius: float = 2.5
 @export_range(1, 300, 1) var burst_damage: int = 45
 @export_range(0.5, 30.0, 0.5) var burst_cooldown: float = 6.0
+
+@export_range(1.0, 20.0, 0.5) var rally_range: float = 8.0
+@export_range(0.5, 8.0, 0.1) var rally_radius: float = 2.5
+@export_range(0, 100, 5, "suffix:%") var rally_reduction_percent: int = 50
+@export_range(0.5, 30.0, 0.5) var rally_duration: float = 4.0
+@export_range(0.5, 30.0, 0.5) var rally_cooldown: float = 8.0

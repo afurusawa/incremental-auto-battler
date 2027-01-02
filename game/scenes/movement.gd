@@ -4,7 +4,8 @@ extends Node3D
 const BattleRules = preload("res://battle/battle.gd")
 const UnitView = preload("res://scenes/unit_view.gd")
 const BURST_VALID: Color = Color(0.3, 0.85, 1.0, 0.38)
-const BURST_INVALID: Color = Color(1.0, 0.29, 0.24, 0.38)
+const INVALID_PLACEMENT: Color = Color(1.0, 0.29, 0.24, 0.38)
+const RALLY_VALID: Color = Color(0.27, 1.0, 0.52, 0.38)
 const BURST_IMPACT: Color = Color(1.0, 0.65, 0.2, 0.65)
 
 @export var lane_tuning: BattleRules.LaneTuning = BattleRules.LaneTuning.new()
@@ -13,16 +14,18 @@ var battle: BattleRules = BattleRules.new()
 var chosen_mode: BattleRules.Mode = BattleRules.Mode.WASD
 var running: bool = false
 var attempt: int = 0
-var attack_move_armed: bool = false
+var attack_move_armed: bool:
+	get:
+		return battle.click_command == BattleRules.ClickCommand.ATTACK_MOVE
 var unit_views: Array[UnitView] = []
 var release_until: float = 0.0
 var observed_releases: int = 0
 var muzzle: MeshInstance3D
 var projectile: MeshInstance3D
-var burst_preview: MeshInstance3D
+var ability_preview: MeshInstance3D
 var burst_impact: MeshInstance3D
 var burst_impact_remaining: float = 0.0
-var burst_material: StandardMaterial3D
+var preview_material: StandardMaterial3D
 var pointer_position: Vector2
 
 @onready var hero: Node3D = $Hero
@@ -40,6 +43,7 @@ var pointer_position: Vector2
 @onready var reset_windup: Button = %ResetWindup
 @onready var battle_status: Label = %BattleStatus
 @onready var burst_status: Label = %BurstStatus
+@onready var rally_status: Label = %RallyStatus
 
 func _ready() -> void:
 	camera.look_at(Vector3.ZERO)
@@ -50,9 +54,9 @@ func _ready() -> void:
 	$Hero/Visor.hide()
 	_add_grid()
 	_add_encounter()
-	burst_preview = _add_burst_disc(BURST_VALID)
-	burst_material = burst_preview.material_override as StandardMaterial3D
-	burst_impact = _add_burst_disc(BURST_IMPACT)
+	ability_preview = _add_ability_disc(BURST_VALID)
+	preview_material = ability_preview.material_override as StandardMaterial3D
+	burst_impact = _add_ability_disc(BURST_IMPACT)
 	wasd.pressed.connect(_choose.bind(BattleRules.Mode.WASD))
 	click_mode.pressed.connect(_choose.bind(BattleRules.Mode.RIGHT_CLICK))
 	start.pressed.connect(_restart)
@@ -75,7 +79,6 @@ func _choose(mode: BattleRules.Mode) -> void:
 
 func _restart() -> void:
 	battle.restart(chosen_mode)
-	attack_move_armed = false
 	release_until = 0.0
 	observed_releases = 0
 	burst_impact_remaining = 0.0
@@ -98,17 +101,16 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed("restart_attempt") or event.is_action_pressed("start_attempt"):
 		_restart()
 	elif running and event.is_action_pressed("select_burst"):
-		attack_move_armed = false
 		battle.select_burst()
 		_present()
-	elif running and battle.hero_unit.health > 0 and battle.outcome == BattleRules.Outcome.PLAYING \
-		and battle.mode == BattleRules.Mode.RIGHT_CLICK and event.is_action_pressed("attack_move"):
-		battle.cancel_ability()
-		attack_move_armed = true
+	elif running and event.is_action_pressed("select_rally"):
+		battle.select_rally()
 		_present()
-	elif (attack_move_armed or battle.burst_aiming) and event.is_action_pressed("cancel_command"):
-		attack_move_armed = false
-		battle.cancel_ability()
+	elif running and battle.mode == BattleRules.Mode.RIGHT_CLICK and event.is_action_pressed("attack_move"):
+		battle.arm_attack_move()
+		_present()
+	elif battle.click_command != BattleRules.ClickCommand.NONE and event.is_action_pressed("cancel_command"):
+		battle.cancel_click_command()
 		_present()
 	else:
 		return
@@ -155,23 +157,27 @@ func _unhandled_input(event: InputEvent) -> void:
 	if mouse.button_index == MOUSE_BUTTON_LEFT:
 		_handle_left_click(mouse.position)
 		get_viewport().set_input_as_handled()
-	elif mouse.button_index == MOUSE_BUTTON_RIGHT and (battle.burst_aiming or battle.mode == BattleRules.Mode.RIGHT_CLICK):
+	elif mouse.button_index == MOUSE_BUTTON_RIGHT and (battle.burst_aiming or battle.rally_aiming or battle.mode == BattleRules.Mode.RIGHT_CLICK):
 		_handle_right_click(mouse.position)
 		get_viewport().set_input_as_handled()
 
 func _handle_left_click(screen_point: Vector2) -> void:
 	windup.get_line_edit().release_focus()
-	if battle.burst_aiming:
+	if battle.burst_aiming or battle.rally_aiming:
 		var placement: Variant = _project_ground(screen_point)
-		if placement != null and battle.confirm_burst(Vector2(placement.x, placement.z)):
-			burst_impact.position = placement + Vector3(0, 0.04, 0)
-			burst_impact_remaining = 0.45
+		if placement != null:
+			var point := Vector2(placement.x, placement.z)
+			if battle.rally_aiming:
+				battle.confirm_rally(point)
+			elif battle.confirm_burst(point):
+				burst_impact.position = placement + Vector3(0, 0.04, 0)
+				burst_impact_remaining = 0.45
 		_present()
 		return
 	var unit_id: int = _unit_at(screen_point)
 	var point: Variant = _ground_point(screen_point) if unit_id < 0 else null
 	if attack_move_armed:
-		attack_move_armed = false
+		battle.cancel_click_command()
 		if unit_id >= 0:
 			if not battle.direct_attack(unit_id):
 				battle.click_unit(unit_id)
@@ -187,8 +193,7 @@ func _handle_left_click(screen_point: Vector2) -> void:
 
 func _handle_right_click(screen_point: Vector2) -> void:
 	windup.get_line_edit().release_focus()
-	attack_move_armed = false
-	battle.cancel_ability()
+	battle.cancel_click_command()
 	if battle.mode != BattleRules.Mode.RIGHT_CLICK:
 		_present()
 		return
@@ -236,8 +241,6 @@ func _physics_process(delta: float) -> void:
 		var steering: Vector2 = Vector2.ZERO if _editing_windup() else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		battle.steer(steering)
 		battle.advance(delta)
-		if battle.hero_unit.health <= 0 or battle.outcome != BattleRules.Outcome.PLAYING:
-			attack_move_armed = false
 	_present()
 
 func _present() -> void:
@@ -267,9 +270,9 @@ func _present() -> void:
 	_update_combat_message()
 	_update_battle_status()
 	_update_controls()
-	_present_burst()
+	_present_abilities()
 
-func _add_burst_disc(color: Color) -> MeshInstance3D:
+func _add_ability_disc(color: Color) -> MeshInstance3D:
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -285,31 +288,40 @@ func _add_burst_disc(color: Color) -> MeshInstance3D:
 	add_child(view)
 	return view
 
-func _present_burst() -> void:
-	var radius: float = battle.tuning.burst_radius
-	burst_preview.scale = Vector3(radius, 1.0, radius)
-	burst_impact.scale = burst_preview.scale
+func _present_abilities() -> void:
+	var burst_radius: float = battle.tuning.burst_radius
+	burst_impact.scale = Vector3(burst_radius, 1.0, burst_radius)
 	burst_impact.visible = burst_impact_remaining > 0.0
-	var cooldown: float = battle.burst_cooldown_remaining()
-	burst_preview.hide()
-	if battle.burst_aiming:
-		var point: Variant = _project_ground(pointer_position)
-		var valid: bool = point != null and battle.can_place_burst(Vector2(point.x, point.z))
-		if point != null:
-			burst_preview.position = point + Vector3(0, 0.04, 0)
-			burst_preview.show()
-			burst_material.albedo_color = BURST_VALID if valid else BURST_INVALID
-		burst_status.text = "BURST [Q]  /  %s  /  Esc or right-click cancels" % (
-			"Left-click to cast" if valid else "Out of range"
-		)
-	elif cooldown > 0.0000001:
-		burst_status.text = "BURST [Q]  /  %.1fs cooldown%s" % [
-			cooldown, "  /  CAST" if burst_impact.visible else "",
-		]
-	elif running and (battle.hero_unit.health <= 0 or battle.outcome != BattleRules.Outcome.PLAYING):
-		burst_status.text = "BURST [Q]  /  Unavailable"
-	else:
-		burst_status.text = "BURST [Q]  /  Ready"
+	ability_preview.hide()
+	burst_status.text = _ability_status("BURST [Q]", battle.burst_cooldown_remaining())
+	if burst_impact.visible:
+		burst_status.text += "  /  CAST"
+	rally_status.text = _ability_status("RALLY [E]", battle.rally_cooldown_remaining())
+	if not battle.burst_aiming and not battle.rally_aiming:
+		return
+
+	var rally: bool = battle.rally_aiming
+	var radius: float = battle.tuning.rally_radius if rally else burst_radius
+	var point: Variant = _project_ground(pointer_position)
+	var valid: bool = false
+	if point != null:
+		var placement := Vector2(point.x, point.z)
+		valid = battle.can_place_rally(placement) if rally else battle.can_place_burst(placement)
+		ability_preview.scale = Vector3(radius, 1.0, radius)
+		ability_preview.position = point + Vector3(0, 0.04, 0)
+		preview_material.albedo_color = (RALLY_VALID if rally else BURST_VALID) if valid else INVALID_PLACEMENT
+		ability_preview.show()
+	var status_label: Label = rally_status if rally else burst_status
+	var shortcut: String = "RALLY [E]" if rally else "BURST [Q]"
+	var instruction: String = "Left-click to cast" if valid else "Out of range"
+	status_label.text = "%s  /  %s  /  Esc or right-click cancels" % [shortcut, instruction]
+
+func _ability_status(shortcut: String, cooldown: float) -> String:
+	if cooldown > 0.0000001:
+		return "%s  /  %.1fs cooldown" % [shortcut, cooldown]
+	if running and (battle.hero_unit.health <= 0 or battle.outcome != BattleRules.Outcome.PLAYING):
+		return "%s  /  Unavailable" % shortcut
+	return "%s  /  Ready" % shortcut
 
 func _update_inspector() -> void:
 	var unit_id: int = battle.inspected_unit_id

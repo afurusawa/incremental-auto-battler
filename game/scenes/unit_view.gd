@@ -7,6 +7,7 @@ const SELECTION_RADIUS: float = 0.9
 var body: MeshInstance3D
 var material: StandardMaterial3D
 var health_bar: MeshInstance3D
+var protection_label: Label3D
 var label: Label3D
 var target_ring: MeshInstance3D
 var inspection_ring: MeshInstance3D
@@ -39,6 +40,15 @@ func _init() -> void:
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.outline_size = 10
 	add_child(label)
+	protection_label = Label3D.new()
+	protection_label.position.y = 3.0
+	protection_label.text = "PROTECTED"
+	protection_label.modulate = Color(0.43, 1.0, 0.59)
+	protection_label.font_size = 29
+	protection_label.pixel_size = 0.013
+	protection_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	protection_label.outline_size = 10
+	add_child(protection_label)
 	target_ring = _ring(_flat(Color(1, 0.7, 0.1)), 0.66, 0.77)
 	inspection_ring = _ring(_flat(Color(0.15, 0.45, 1)), 0.82, SELECTION_RADIUS)
 
@@ -73,6 +83,7 @@ func present(unit: BattleRules.Unit, targeted: bool, inspected: bool, elapsed: f
 		hit_until = 0.0
 	previous_health = unit.health
 	var alive: bool = unit.health > 0
+	protection_label.visible = alive and unit.is_protected_at(elapsed)
 	body.scale.y = 1.0 if alive else 0.15
 	body.position.y = _body_height / 2.0 if alive else 0.12
 	var team_color: Color = Color(0.32, 0.57, 1) if unit.team == BattleRules.Team.ALLY else Color(0.95, 0.27, 0.2)
