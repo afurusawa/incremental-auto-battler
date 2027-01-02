@@ -130,6 +130,7 @@ func _run() -> void:
 		"restart from defeat returns to the same initial battle")
 	await capture("06-fresh-battle")
 	await test_burst_inputs()
+	await test_rally_inputs()
 	scene.free()
 	print("Lane scene: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)
@@ -149,9 +150,9 @@ func test_burst_inputs() -> void:
 	var invalid := Vector3(10, 0, 0)
 	aim(invalid)
 	press(KEY_Q)
-	check(scene.battle.burst_aiming and scene.burst_preview.visible and "Out of range" in scene.burst_status.text,
+	check(scene.battle.burst_aiming and scene.ability_preview.visible and "Out of range" in scene.burst_status.text,
 		"Q follows the pointer with an invalid preview beyond range")
-	check(scene.burst_preview.position.distance_to(invalid) < 0.05, "the preview projects to the aimed ground point")
+	check(scene.ability_preview.position.distance_to(invalid) < 0.05, "the preview projects to the aimed ground point")
 	click(invalid)
 	check(scene.battle.burst_aiming and scene.battle.burst_cooldown_remaining() == 0.0,
 		"invalid click leaves the WASD preview open")
@@ -218,7 +219,7 @@ func test_burst_inputs() -> void:
 	press(KEY_A)
 	aim(footprint)
 	press(KEY_Q)
-	check(scene.burst_preview.position.distance_to(footprint) < 0.05 and "Left-click to cast" in scene.burst_status.text,
+	check(scene.ability_preview.position.distance_to(footprint) < 0.05 and "Left-click to cast" in scene.burst_status.text,
 		"the valid preview follows the pointer over the footprint")
 	await capture("10-burst-click-aim")
 	click(footprint)
@@ -264,3 +265,74 @@ func test_burst_inputs() -> void:
 	check(not scene.battle.burst_aiming and not scene.attack_move_armed
 		and is_equal_approx(scene.battle.attack_windup, 0.3),
 		"wind-up editing accepts a number without arming a gameplay command")
+
+func test_rally_inputs() -> void:
+	for mode_key: int in [KEY_1, KEY_2]:
+		press(mode_key)
+		press(KEY_R)
+		scene.battle.advance(2.01)
+		scene.battle.hero_position = Vector2(0, 2)
+		for index: int in range(3, 6):
+			scene.battle.units[index].position.y = 0.0
+		await physics_frame
+		await process_frame
+		var ally_id: int = 3
+		var ally: BattleRules.Unit = scene.battle.units[ally_id]
+		var footprint := Vector3(ally.position.x - 0.75, 0, ally.position.y)
+		var body := Vector3(ally.position.x, 0.8, ally.position.y)
+		var enemy := Vector3(0.8, 0, -7)
+		var click_mode: bool = mode_key == KEY_2
+		click(enemy, click_mode)
+		click(body)
+		check(scene.battle.inspected_unit_id == ally_id
+			and scene.battle.attack_target_id == BattleRules.ENEMY_BASE,
+			"ordinary ally inspection preserves the existing enemy target")
+		scene.battle.clear_inspection()
+		if click_mode:
+			press(KEY_E)
+			press(KEY_A)
+			check(scene.attack_move_armed and not scene.battle.rally_aiming, "A replaces Rally")
+			press(KEY_Q)
+			check(scene.battle.burst_aiming and not scene.attack_move_armed, "Q replaces A")
+			press(KEY_E)
+			click(Vector3(8, 0, 0), true)
+			check(not scene.battle.rally_aiming and scene.battle.order == BattleRules.Order.MOVE,
+				"right-click cancels Rally and gives a ground move")
+			press(KEY_E)
+			click(enemy, true)
+			check(not scene.battle.rally_aiming and scene.battle.order == BattleRules.Order.DIRECT_TARGET,
+				"right-click cancels Rally and picks the enemy footprint")
+		press(KEY_E)
+		press(KEY_Q)
+		check(scene.battle.burst_aiming and scene.battle.rally_cooldown_remaining() == 0.0,
+			"Q replaces E without spending Rally")
+		press(KEY_ESCAPE)
+		check(not scene.ability_preview.visible and scene.battle.burst_cooldown_remaining() == 0.0,
+			"Escape clears the preview without spending Burst")
+		var previous_inspection: int = scene.battle.inspected_unit_id
+		var invalid := Vector3(11, 0, 0)
+		aim(invalid)
+		press(KEY_E)
+		click(invalid)
+		check(scene.battle.rally_aiming and "Out of range" in scene.rally_status.text
+			and scene.battle.rally_cooldown_remaining() == 0.0,
+			"invalid Rally stays selected with range feedback and no cooldown")
+		aim(footprint)
+		press(KEY_E)
+		check(scene.ability_preview.visible and "Left-click to cast" in scene.rally_status.text,
+			"E previews valid placement over the allied footprint")
+		var mode_name: String = "right-click" if click_mode else "wasd"
+		await capture("11-rally-preview-" + mode_name)
+		body = Vector3(ally.position.x, 0.8, ally.position.y)
+		click(body if click_mode else footprint)
+		check(scene.unit_views[ally_id].protection_label.visible
+			and scene.battle.inspected_unit_id == previous_inspection
+			and scene.battle.attack_target_id == BattleRules.ENEMY_BASE,
+			"%s Rally confirms over the ally and marks protection while preserving orders" % mode_name)
+		await capture("12-rally-protected-" + mode_name)
+		press(KEY_Q)
+		press(KEY_R)
+		check(not scene.ability_preview.visible and scene.battle.units.size() == 3
+			and scene.battle.rally_cooldown_remaining() == 0.0
+			and is_equal_approx(scene.battle.attack_windup, 0.3),
+			"restart clears Rally and pending Burst while retaining live wind-up tuning")

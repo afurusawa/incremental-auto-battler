@@ -11,7 +11,7 @@ func _initialize() -> void:
 		&"test_hero_orders_damage_base_and_finish_battle", &"test_army_defeat_and_complete_restart",
 		&"test_hero_commands_against_troops_and_open_movement",
 		&"test_committed_projectile_lands_during_hero_respawn",
-		&"test_burst_confirmation",
+		&"test_burst_confirmation", &"test_rally_protection",
 	]:
 		if call(test) != true:
 			failed += 1
@@ -236,4 +236,51 @@ func test_autonomous_melee_and_base_damage() -> bool:
 	battle.advance(12.0)
 	check(battle.units[BattleRules.ENEMY_BASE].health < 900,
 		"surviving troops continue to the opposing base and damage it")
+	return true
+
+func test_rally_protection() -> bool:
+	var battle := BattleRules.new()
+	battle.tuning.first_wave_at = 10000.0
+	battle.restart(BattleRules.Mode.WASD)
+	var ally := BattleRules.Unit.new("Ally", BattleRules.Team.ALLY, Vector2.ZERO, 100, "Melee", BattleRules.Kind.MELEE)
+	var enemy := BattleRules.Unit.new("Enemy", BattleRules.Team.ENEMY, Vector2(1, 0), 100, "Melee", BattleRules.Kind.MELEE)
+	enemy.damage = 10
+	enemy.attack_range = 1.1
+	enemy.attack_interval = 1.0
+	var outside := BattleRules.Unit.new("Outside", BattleRules.Team.ALLY, Vector2(-2.51, 0), 100, "Melee", BattleRules.Kind.MELEE)
+	var fallen := BattleRules.Unit.new("Fallen", BattleRules.Team.ALLY, Vector2(2, 0), 0, "Melee", BattleRules.Kind.MELEE)
+	battle.units.append_array([ally, enemy, outside, fallen])
+	battle.select_burst()
+	battle.confirm_burst(Vector2(-2.0, 0))
+	battle.units[BattleRules.ALLY_BASE].position = Vector2(-2.5, 0)
+	battle.select_rally()
+	check(not battle.confirm_rally(Vector2(12, 0)) and battle.rally_aiming
+		and battle.rally_cooldown_remaining() == 0.0, "invalid rally keeps aiming and spends no cooldown")
+	check(battle.select_rally() and battle.confirm_rally(Vector2.ZERO),
+		"rally can be confirmed on allied troops")
+	check(outside.protected_until == 0.0 and fallen.protected_until == 0.0
+		and enemy.protected_until == 0.0 and battle.hero_unit.protected_until == 0.0
+		and battle.units[BattleRules.ALLY_BASE].protected_until == 0.0,
+		"only living allied troops in the area receive protection")
+	check(not battle.select_rally(), "rally cannot be selected again during cooldown")
+	battle.advance(0.1)
+	check(ally.health == 95 and enemy.health == 100, "rally halves incoming damage to the selected ally")
+	battle.hero_unit.health = 0
+	battle.advance(1.0)
+	check(battle.hero_unit.health == 0 and is_equal_approx(battle.rally_cooldown_remaining(), 6.9)
+		and is_equal_approx(battle.burst_cooldown_remaining(), 4.9),
+		"both cooldowns count down during defeat")
+	battle.advance(3.1)
+	check(ally.health == 70 and ally.max_health == 100, "normal damage resumes when protection expires")
+	check(battle.hero_unit.health == battle.hero_unit.max_health
+		and is_equal_approx(battle.rally_cooldown_remaining(), 3.8)
+		and is_equal_approx(battle.burst_cooldown_remaining(), 1.8),
+		"respawn preserves both cooldowns")
+	battle.advance(4.0)
+	check(battle.select_rally() and battle.confirm_rally(Vector2.ZERO), "rally is available when its cooldown ends")
+	battle.select_burst()
+	battle.restart(BattleRules.Mode.RIGHT_CLICK)
+	check(battle.units.size() == 3 and battle.rally_cooldown_remaining() == 0.0
+		and battle.burst_cooldown_remaining() == 0.0 and battle.click_command == BattleRules.ClickCommand.NONE,
+		"restart replaces protected troops and clears previews and cooldowns")
 	return true

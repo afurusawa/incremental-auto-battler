@@ -37,4 +37,6 @@ Run `python3 .agents/skills/verify-game/scripts/verify_game.py --scene-fixtures`
 
 The fixture runner also plays Burst in both modes. Inspect frames 07 through 10 for the red out-of-range circle, valid blue circle, gold impact, and cooldown. The check log covers Q, Escape, contextual right-click, both Q/A sequences, ground placement over unit bodies and footprints, movement during casts, restart, and Wind-up input. The shared rules check exact damage and cooldown. Run `python3 scripts/test_game.py --prove-failure` to exercise the deliberate failing assertion and expect exit code 1.
 
+The same fixtures play Rally in both modes. Inspect frames 11 and 12 for the green ground preview and the markers above protected troops. The checks cover E/Q/A replacement, Escape, both contextual right-click orders, invalid range, ability placement over an allied body or footprint, ordinary ally inspection, and restart with tuned wind-up. The shared rules check troop eligibility, damage before and after expiry, and both cooldowns through defeat and respawn.
+
 Human judgement must establish control comfort, readable crowding, hero influence, and suitable balance. Performance is not measured by these journeys.
