@@ -179,7 +179,8 @@ func test_burst_inputs() -> void:
 	check(scene.battle.hero_position.x < start_x and scene.battle.is_moving(),
 		"holding A moves the WASD hero through aiming and casting")
 	await create_timer(0.25).timeout
-	check(scene.battle.units[BattleRules.ENEMY_BASE].health == 875 and scene.battle.is_moving(),
+	var expected_health: int = scene.lane_tuning.base_health - BattleRules.DAMAGE
+	check(scene.battle.units[BattleRules.ENEMY_BASE].health == expected_health and scene.battle.is_moving(),
 		"the selected enemy takes basic attack damage while the WASD hero aims, casts, and moves")
 	steering = steering.duplicate()
 	steering.pressed = false
