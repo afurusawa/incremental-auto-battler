@@ -31,3 +31,8 @@ extends Resource
 @export_range(0.5, 5.0, 0.05) var ranged_warning_delay: float = 1.25
 ## Time from one impact to the earliest next warning.
 @export_range(1.0, 30.0, 0.5) var ranged_recovery: float = 7.0
+
+@export_range(1, 500, 1) var marksman_health: int = 60
+@export_range(1, 100, 1) var marksman_damage: int = 8
+@export_range(1.0, 12.0, 0.5) var marksman_range: float = 5.0
+@export_range(0.2, 5.0, 0.1) var marksman_interval: float = 1.6

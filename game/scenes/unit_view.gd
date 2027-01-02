@@ -91,6 +91,8 @@ func present(unit: BattleRules.Unit, targeted: bool, inspected: bool, elapsed: f
 		team_color = Color(0.08, 0.9, 0.93)
 	elif unit.kind == BattleRules.Kind.RANGED:
 		team_color = Color(0.9, 0.36, 0.68)
+	elif unit.kind == BattleRules.Kind.MARKSMAN:
+		team_color = team_color.lightened(0.28)
 	material.albedo_color = Color.WHITE if elapsed < hit_until else team_color
 	if elapsed < unit.attack_until:
 		material.albedo_color = Color(1, 0.77, 0.12)
@@ -100,7 +102,7 @@ func present(unit: BattleRules.Unit, targeted: bool, inspected: bool, elapsed: f
 	var health_fraction: float = float(unit.health) / float(unit.max_health)
 	health_bar.scale.x = maxf(0.001, health_fraction)
 	health_bar.position.x = -0.8 * (1.0 - health_fraction)
-	label.text = "%d" % unit.health if unit.kind == BattleRules.Kind.MELEE \
+	label.text = "%d" % unit.health if unit.is_troop() \
 		else "%s  %d/%d" % [unit.display_name, unit.health, unit.max_health]
 	target_ring.visible = targeted and alive
 	inspection_ring.visible = inspected and alive and not targeted
@@ -115,9 +117,11 @@ func _configure(kind: BattleRules.Kind) -> void:
 		body.mesh = box
 		_body_planes = Geometry3D.build_box_planes(box.size / 2.0)
 	else:
-		_body_height = 1.6
+		_body_height = 1.35 if kind == BattleRules.Kind.MARKSMAN else 1.6
 		var capsule := CapsuleMesh.new()
 		capsule.radius = 0.42 if kind == BattleRules.Kind.HERO else 0.48
+		if kind == BattleRules.Kind.MARKSMAN:
+			capsule.radius = 0.36
 		capsule.height = _body_height
 		body.mesh = capsule
 		_body_planes = Geometry3D.build_capsule_planes(capsule.radius, capsule.height, 16, 4, 1)

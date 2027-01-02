@@ -92,7 +92,7 @@ func _run() -> void:
 	# One real spawned enemy is placed at the hero for a reproducible defeat/respawn fixture.
 	await fresh()
 	await create_timer(2.15).timeout
-	check(scene.unit_views.size() == 10, "scene creates a pickable view for every spawned troop")
+	check(scene.unit_views.size() == 12, "scene creates a pickable view for every spawned troop")
 	scene.battle.hero_unit.health = 1
 	scene.battle.units[6].position = scene.battle.hero_position
 	scene.battle.units[3].position = Vector2(-10, -7)
@@ -118,8 +118,9 @@ func _run() -> void:
 	scene.battle.units[BattleRules.ALLY_BASE].health = 10
 	scene.battle.hero_position = Vector2(-12, 7)
 	scene.battle.units[6].position = Vector2(0, 6)
-	for index: int in [3, 4, 5]:
-		scene.battle.units[index].health = 0
+	for unit: BattleRules.Unit in scene.battle.units:
+		if unit.team == BattleRules.Team.ALLY and unit.is_troop():
+			unit.health = 0
 	await create_timer(0.2).timeout
 	check(scene.battle.outcome == BattleRules.Outcome.DEFEAT and "DEFEAT" in scene.battle_status.text,
 		"enemy melee damage shows defeat when the home base falls")
@@ -132,6 +133,7 @@ func _run() -> void:
 	await test_burst_inputs()
 	await test_rally_inputs()
 	await test_ranged_dodge_inputs()
+	await test_marksman_projectile_views()
 	scene.free()
 	print("Lane scene: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)
@@ -429,3 +431,21 @@ func test_ranged_dodge_inputs() -> void:
 			await create_timer(1.15).timeout
 			check(battle.shots_released > released_before_escape and attacker.health < attacker.max_health,
 				"the explicit attack resumes and lands with the changed wind-up")
+
+
+func test_marksman_projectile_views() -> void:
+	await fresh()
+	var battle: BattleRules = scene.battle
+	battle.hero_position = Vector2(13, 9)
+	battle.advance(2.01)
+	for unit: BattleRules.Unit in battle.units:
+		if unit.kind == BattleRules.Kind.MARKSMAN:
+			unit.position = Vector2(-9, 2 if unit.team == BattleRules.Team.ALLY else -2)
+	await create_timer(0.07).timeout
+	await process_frame
+	check(scene.projectile_views.size() >= 2 and scene.projectile_views[0].visible
+		and scene.projectile_views[1].visible, "both Marksman projectiles are visible at once")
+	await capture("15-marksman-projectiles")
+	press(KEY_R)
+	for view: MeshInstance3D in scene.projectile_views:
+		check(not view.visible, "restart hides the active Marksman shots")

@@ -21,7 +21,7 @@ var unit_views: Array[UnitView] = []
 var release_until: float = 0.0
 var observed_releases: int = 0
 var muzzle: MeshInstance3D
-var projectile: MeshInstance3D
+var projectile_views: Array[MeshInstance3D] = []
 var ability_preview: MeshInstance3D
 var ranged_projectile: MeshInstance3D
 var danger_area: MeshInstance3D
@@ -275,18 +275,31 @@ func _present() -> void:
 	observed_releases = battle.shots_released
 	muzzle.visible = running and battle.outcome == BattleRules.Outcome.PLAYING and battle.hero_unit.health > 0 and battle.elapsed < release_until
 	muzzle.position = hero.position + Vector3(0, 1.45, 0)
-	projectile.visible = running and not battle.shots.is_empty()
-	if projectile.visible:
-		var shot: BattleRules.Shot = battle.shots[0]
-		var progress: float = 1.0 - (shot.impact_at - battle.elapsed) / BattleRules.FLIGHT_TIME
-		var point: Vector2 = shot.origin.lerp(shot.destination, clampf(progress, 0.0, 1.0))
-		projectile.position = Vector3(point.x, 1.1, point.y)
+	_present_projectiles()
 	_update_inspector()
 	_update_combat_message()
 	_update_battle_status()
 	_update_controls()
 	_present_abilities()
 	_present_ranged_attack()
+
+func _present_projectiles() -> void:
+	while projectile_views.size() < battle.shots.size():
+		projectile_views.append(_add_projectile_sphere(0.16, Color.WHITE))
+	for index: int in projectile_views.size():
+		var view: MeshInstance3D = projectile_views[index]
+		view.visible = running and index < battle.shots.size()
+		if not view.visible:
+			continue
+		var shot: BattleRules.Shot = battle.shots[index]
+		var source: BattleRules.Unit = battle.units[shot.source_id]
+		var color: Color = Color(0.45, 0.8, 1.0) if source.team == BattleRules.Team.ALLY else Color(1.0, 0.47, 0.34)
+		var material := view.material_override as StandardMaterial3D
+		material.albedo_color = Color(1, 0.77, 0.12) if shot.source_id == BattleRules.HERO else color
+		var progress: float = 1.0 - (shot.impact_at - battle.elapsed) / BattleRules.FLIGHT_TIME
+		var aim: Vector2 = shot.destination if shot.source_id == BattleRules.HERO else battle.units[shot.target].position
+		var point: Vector2 = shot.origin.lerp(aim, clampf(progress, 0.0, 1.0))
+		view.position = Vector3(point.x, 1.1, point.y)
 
 func _present_ranged_attack() -> void:
 	var warning: BattleRules.RangedWarning = battle.ranged_warning
@@ -376,7 +389,7 @@ func _update_battle_status() -> void:
 		headline = "INCOMING SHOT / Leave the red circle / %.1fs" % maxf(0.1, battle.ranged_warning.impact_at - battle.elapsed)
 	var living: int = 0
 	for unit: BattleRules.Unit in battle.units:
-		if unit.kind == BattleRules.Kind.MELEE and unit.health > 0:
+		if unit.is_troop() and unit.health > 0:
 			living += 1
 	battle_status.text = "%s\nHome %d / %d   |   Enemy %d / %d   |   Hero %d / %d\n%02d:%02d   Wave %d   Next in %.1fs   Troops %d" % [
 		headline, battle.units[0].health, battle.units[0].max_health,
@@ -427,7 +440,6 @@ func _update_combat_message() -> void:
 func _add_encounter() -> void:
 	_sync_unit_views()
 	muzzle = _add_projectile_sphere(0.32, Color(1, 0.77, 0.12))
-	projectile = _add_projectile_sphere(0.16, Color(1, 0.77, 0.12))
 	ranged_projectile = _add_projectile_sphere(0.32, Color(1.0, 0.38, 0.12))
 
 func _add_projectile_sphere(radius: float, color: Color) -> MeshInstance3D:

@@ -4,7 +4,7 @@ extends RefCounted
 
 enum Mode { WASD, RIGHT_CLICK }
 enum Team { ALLY, ENEMY }
-enum Kind { UNIT, BASE, HERO, MELEE, RANGED }
+enum Kind { UNIT, BASE, HERO, MELEE, RANGED, MARKSMAN }
 enum Order { NONE, MOVE, WASD_TARGET, DIRECT_TARGET, ATTACK_MOVE }
 enum ClickCommand { NONE, ATTACK_MOVE, BURST, RALLY }
 enum Outcome { PLAYING, VICTORY, DEFEAT }
@@ -60,6 +60,9 @@ class Unit extends RefCounted:
 		health = starting_health
 		max_health = starting_health
 
+	func is_troop() -> bool:
+		return kind == Kind.MELEE or kind == Kind.MARKSMAN
+
 	func is_protected_at(time: float) -> bool:
 		return time < protected_until
 
@@ -68,12 +71,16 @@ class Shot extends RefCounted:
 	var origin: Vector2
 	var destination: Vector2
 	var impact_at: float
+	var damage: int
+	var source_id: int
 
-	func _init(unit_id: int, start: Vector2, end: Vector2, impact: float) -> void:
+	func _init(unit_id: int, start: Vector2, end: Vector2, impact: float, hit: int, source: int) -> void:
 		target = unit_id
 		origin = start
 		destination = end
 		impact_at = impact
+		damage = hit
+		source_id = source
 
 class RangedWarning extends RefCounted:
 	var origin: Vector2
@@ -214,7 +221,7 @@ func confirm_rally(point: Vector2) -> bool:
 	rally_ready_at = elapsed + tuning.rally_cooldown
 	var radius_squared: float = tuning.rally_radius * tuning.rally_radius
 	for unit: Unit in units:
-		if unit.kind == Kind.MELEE and unit.team == Team.ALLY and unit.health > 0 \
+		if unit.is_troop() and unit.team == Team.ALLY and unit.health > 0 \
 			and unit.position.distance_squared_to(point) <= radius_squared:
 			unit.protected_until = elapsed + tuning.rally_duration
 	return true
@@ -372,7 +379,7 @@ func _update_combat() -> void:
 	if _can_attack_target():
 		if release_at >= 0.0 and elapsed + 0.0000001 >= release_at:
 			var unit: Unit = units[attack_target_id]
-			shots.append(Shot.new(attack_target_id, hero_position, unit.position, elapsed + FLIGHT_TIME))
+			shots.append(Shot.new(attack_target_id, hero_position, unit.position, elapsed + FLIGHT_TIME, DAMAGE, HERO))
 			shots_released += 1
 			release_at = -1.0
 		if release_at < 0.0 and elapsed + 0.0000001 >= next_attack_at:
@@ -386,7 +393,8 @@ func _resolve_impacts() -> void:
 		var shot: Shot = shots[index]
 		if elapsed + 0.0000001 >= shot.impact_at:
 			if _unit_exists(shot.target) and units[shot.target].health > 0:
-				units[shot.target].health = maxi(0, units[shot.target].health - DAMAGE)
+				var target: Unit = units[shot.target]
+				target.health = maxi(0, target.health - _protected_damage(target, shot.damage))
 			shots.remove_at(index)
 
 func _set_attack_target(unit_id: int, chosen_order: Order) -> void:
@@ -459,6 +467,16 @@ func _spawn_wave() -> void:
 		attacker.next_attack_at = elapsed + 0.75
 		ranged_attacker_id = units.size()
 		units.append(attacker)
+	for team: int in [Team.ALLY, Team.ENEMY]:
+		var marksman := Unit.new(
+			"Marksman %d" % waves_spawned, team, Vector2(-4.8, 7.0 if team == Team.ALLY else -7.0),
+			tuning.marksman_health, "Ranged troop", Kind.MARKSMAN,
+		)
+		marksman.damage = tuning.marksman_damage
+		marksman.attack_range = tuning.marksman_range
+		marksman.attack_interval = tuning.marksman_interval
+		marksman.speed = tuning.troop_speed
+		units.append(marksman)
 
 func _update_ranged_threat() -> void:
 	if outcome != Outcome.PLAYING or not _is_living_enemy(ranged_attacker_id):
@@ -484,7 +502,7 @@ func _advance_troops(seconds: float) -> void:
 	var positions: Dictionary[int, Vector2] = {}
 	for index: int in units.size():
 		var troop: Unit = units[index]
-		if troop.kind != Kind.MELEE or troop.health <= 0:
+		if not troop.is_troop() or troop.health <= 0:
 			continue
 		var target_id: int = _troop_target(troop)
 		if target_id < 0:
@@ -495,17 +513,18 @@ func _advance_troops(seconds: float) -> void:
 		if distance > troop.attack_range:
 			point = point.move_toward(target.position, minf(troop.speed * seconds, distance - troop.attack_range))
 		elif elapsed + 0.0000001 >= troop.next_attack_at:
-			var hit: int = troop.damage
-			if target.is_protected_at(elapsed):
-				hit = floori(hit * (100 - tuning.rally_reduction_percent) / 100.0)
-			damage[target_id] = damage.get(target_id, 0) + hit
+			if troop.kind == Kind.MARKSMAN:
+				shots.append(Shot.new(target_id, troop.position, target.position, elapsed + FLIGHT_TIME,
+					troop.damage, index))
+			else:
+				damage[target_id] = damage.get(target_id, 0) + _protected_damage(target, troop.damage)
 			troop.next_attack_at = elapsed + troop.attack_interval
 			troop.attack_until = elapsed + 0.2
 		# Gentle spacing between allies, without blocking the hero or reserving movement cells.
 		var separation := Vector2.ZERO
 		for other_id: int in units.size():
 			var other: Unit = units[other_id]
-			if other_id == index or other.kind != Kind.MELEE or other.team != troop.team or other.health <= 0:
+			if other_id == index or not other.is_troop() or other.team != troop.team or other.health <= 0:
 				continue
 			var offset: Vector2 = troop.position - other.position
 			var gap: float = offset.length()
@@ -518,9 +537,14 @@ func _advance_troops(seconds: float) -> void:
 	for index: int in damage:
 		units[index].health = maxi(0, units[index].health - damage[index])
 
+func _protected_damage(target: Unit, damage: int) -> int:
+	if target.is_protected_at(elapsed):
+		return floori(damage * (100 - tuning.rally_reduction_percent) / 100.0)
+	return damage
+
 func _troop_target(troop: Unit) -> int:
 	var nearest: int = -1
-	var nearest_distance: float = tuning.acquisition_range
+	var nearest_distance: float = maxf(tuning.acquisition_range, troop.attack_range)
 	var base_id: int = -1
 	for index: int in units.size():
 		var candidate: Unit = units[index]

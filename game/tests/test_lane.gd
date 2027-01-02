@@ -6,7 +6,7 @@ var failed: int = 0
 
 func _initialize() -> void:
 	for test: StringName in [
-		&"test_scheduled_waves", &"test_autonomous_melee_and_base_damage",
+		&"test_marksmen_exchange_shots", &"test_scheduled_waves", &"test_autonomous_melee_and_base_damage",
 		&"test_hero_defeat_and_respawn_while_waves_continue",
 		&"test_hero_orders_damage_base_and_finish_battle", &"test_army_defeat_and_complete_restart",
 		&"test_hero_commands_against_troops_and_open_movement",
@@ -65,11 +65,11 @@ func test_scheduled_waves() -> bool:
 	battle.advance(1.9)
 	check(battle.units.size() == 3, "no wave before the two-second opening delay")
 	battle.advance(0.2)
-	check(battle.units.size() == 10, "both bases spawn three troops at two seconds")
+	check(battle.units.size() == 12, "both bases spawn melee and ranged troops at two seconds")
 	battle.advance(9.8)
-	check(battle.units.size() == 10, "no extra wave before twelve seconds")
+	check(battle.units.size() == 12, "no extra wave before twelve seconds")
 	battle.advance(0.2)
-	check(battle.units.size() == 16, "both bases repeat their waves every ten seconds")
+	check(battle.units.size() == 20, "both bases repeat their waves every ten seconds")
 	return true
 
 func test_committed_projectile_lands_during_hero_respawn() -> bool:
@@ -372,4 +372,41 @@ func test_ranged_death_cancels_warning() -> bool:
 	battle.advance(0.86)
 	check(battle.hero_unit.health == 150 and living_ranged_count(battle) == 0,
 		"the cancelled attack deals no damage and the attacker stays dead until a later wave")
+	return true
+
+
+func test_marksmen_exchange_shots() -> bool:
+	var battle := BattleRules.new()
+	battle.hero_position = Vector2(13, 9)
+	battle.advance(2.01)
+	var ally_id: int = -1
+	var enemy_id: int = -1
+	for index: int in battle.units.size():
+		var unit: BattleRules.Unit = battle.units[index]
+		if unit.kind == BattleRules.Kind.MARKSMAN:
+			if unit.team == BattleRules.Team.ALLY:
+				ally_id = index
+			else:
+				enemy_id = index
+	check(ally_id >= 0 and enemy_id >= 0, "both sides spawn a Marksman")
+	if ally_id < 0 or enemy_id < 0:
+		return false
+	var ally: BattleRules.Unit = battle.units[ally_id]
+	var enemy: BattleRules.Unit = battle.units[enemy_id]
+	ally.position = Vector2(-10, 2)
+	enemy.position = Vector2(-10, -2)
+	battle.advance(0.05)
+	check(battle.shots.size() == 2 and ally.health == 60 and enemy.health == 60,
+		"Marksmen automatically shoot each other from beyond melee range with no instant damage")
+	if battle.shots.size() == 2:
+		check(battle.shots[0].target == enemy_id and battle.shots[1].target == ally_id,
+			"each projectile targets the opposing Marksman")
+	battle.advance(0.18)
+	check(ally.health == 52 and enemy.health == 52 and battle.shots.is_empty(),
+		"both projectiles deal damage on arrival")
+	battle.advance(1.45)
+	check(battle.shots.size() == 2 and battle.shots_released == 0,
+		"Marksmen fire again on their own cadence without releasing hero shots")
+	battle.restart(BattleRules.Mode.WASD)
+	check(battle.shots.is_empty(), "restart clears both teams' active shots")
 	return true
