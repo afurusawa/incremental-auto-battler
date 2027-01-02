@@ -79,7 +79,7 @@ func _run() -> void:
 	press(KEY_2)
 	press(KEY_R)
 	await process_frame
-	check(scene.battle.units.size() == 3 and scene.battle.units[1].health == 900
+	check(scene.battle.units.size() == 3 and scene.battle.units[1].health == scene.lane_tuning.base_health
 		and scene.battle.attack_windup == 0.4 and scene.battle.inspected_unit_id == -1,
 		"scene restart removes troops and inspection, restores bases, and retains wind-up across modes")
 	await capture("02-restart")

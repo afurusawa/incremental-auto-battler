@@ -14,7 +14,7 @@ Blue allies and red enemies advance and fight automatically. The cyan hero attac
 - `combat-windup-tuning`: Wind-up accepts 0.00-1.20s in 0.01s steps. Edits affect new attacks, preserve pending preparation, and survive restart/mode changes. Reset or reopening restores 0.15s. Enter exits editing without restarting.
 - `combat-waves`: three troops per team arrive after 2s, then every 10s. They advance, fight, spread apart, and damage the opposing base. The hero passes through troops.
 - `combat-ranged-threat`: the opening wave adds a pink Bombardier. Its red circle marks where standing at impact deals damage. Basic attacks can kill it, and a later wave replaces it. Restart clears pending warnings.
-- `combat-bases-outcome`: bases begin at 900 health. Enemy-base destruction wins; home-base destruction loses. The result and simulation freeze until restart.
+- `combat-bases-outcome`: bases begin at 2200 health. Enemy-base destruction wins; home-base destruction loses. The result and simulation freeze until restart.
 - `combat-hero-respawn`: hero starts at 150 health. Defeat clears actions and hides the body for 4s; army and clock continue. Full-health respawn returns the hero to the home starting ring.
 - `combat-battle-hud`: base/hero health, clock, wave number, next wave, troop count, respawn countdown, and outcome remain visible. Restart resets the battle while retaining wind-up tuning.
 

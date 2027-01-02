@@ -285,6 +285,13 @@ def journey(desktop: Desktop, evidence: Path, events: list[dict]) -> None:
     def record(action: str, name: str, allow_absent: bool = False) -> dict:
         shot = evidence / (name + ".png")
         hero = desktop.screenshot(shot)
+        # Damage briefly replaces the hero's cyan color with a white flash.
+        for retry in range(1, 4):
+            if allow_absent or hero["pixels"] >= 50:
+                break
+            time.sleep(0.08)
+            shot = evidence / f"{name}-retry-{retry}.png"
+            hero = desktop.screenshot(shot)
         require(allow_absent or hero["pixels"] >= 50, "Cyan hero not distinguishable in the captured scene")
         events.append({"action": action, "screenshot": shot.name, "hero": hero,
                        "utc": datetime.now(timezone.utc).isoformat()})

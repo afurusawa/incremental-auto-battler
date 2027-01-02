@@ -5,6 +5,7 @@
 
 [sub_resource type="Resource" id="LaneTuning"]
 script = ExtResource("2")
+base_health = 2200
 
 [sub_resource type="Environment" id="Environment"]
 background_mode = 1
@@ -185,7 +186,7 @@ theme_override_constants/separation = 5
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.7, 0.28, 1)
 theme_override_font_sizes/font_size = 14
-text = "FIRST PLAYABLE  /  06  /  DODGE THE RANGED THREAT"
+text = "FIRST PLAYABLE  /  CONTROL COMPARISON"
 
 [node name="Title" type="Label" parent="HUD/Root/Header"]
 layout_mode = 2
