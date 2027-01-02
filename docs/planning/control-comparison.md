@@ -21,10 +21,10 @@ At 30, 60, 90, 120, and 180 seconds, or when the battle ends, record surviving a
 ## What to try and record
 
 - Click just outside a visible body but within its ground footprint in a crowd. Try inspection and the mode's attack command. Did you get the unit you expected? Check the inspection panel and the attack target separately.
-- Try Q, E, and, in right-click mode, A in succession. The latest available command owns the next click. Escape cancels it. Right-click cancels the preview and issues a normal command in right-click mode.
+- Try Q, E, and, in right-click mode, A in succession. The newest command clears any previous preview or armed attack-move. A ready ability or armed attack-move then owns the next click. Escape cancels it. Right-click cancels the preview and issues a normal command in right-click mode.
 - Dodge in both modes. Could you tell when damage would land from the projectile, the circle, or the countdown? Could you follow both teams' Marksman shots in the crowd?
 - Did attacks release when you expected at 0.15 s? Which actions felt comfortable or confusing in each mode? If anything made the comparison unfair, record the specific refinement you would try before choosing a mode.
 
 ## Repeat the automated comparison
 
-Run `python scripts/godot.py --headless --path game --script res://tests/compare_battle.gd`. It uses the playable scene's tuning and one scripted support policy per mode, with movement orders appropriate to each. Negative allied front values indicate progress toward the enemy. This compares each intervention run with its own idle run. Differences between the scripts cannot establish a human control preference.
+Run `python scripts/godot.py --headless --path game --script res://tests/compare_battle.gd`. It uses the playable scene's tuning and one scripted support policy per mode, with movement orders appropriate to each. The peak count includes both armies and the Bombardier. Negative allied front values indicate progress toward the enemy. This compares each intervention run with its own idle run. Differences between the scripts cannot establish a human control preference.

@@ -18,7 +18,7 @@ func run_trial(tuning: BattleRules.LaneTuning, mode: BattleRules.Mode, intervene
 	battle.tuning = tuning
 	battle.attack_windup = BattleRules.DEFAULT_WINDUP
 	battle.restart(mode)
-	var peak_troops: int = 0
+	var peak_army_units: int = 0
 	print("%s / %s / wind-up %.2fs" % [
 		BattleRules.Mode.keys()[mode], "intervene" if intervene else "idle", battle.attack_windup])
 	for second: int in TRIAL_SECONDS:
@@ -36,15 +36,15 @@ func run_trial(tuning: BattleRules.LaneTuning, mode: BattleRules.Mode, intervene
 				ally_front = minf(ally_front, unit.position.y)
 			else:
 				enemies += 1
-		peak_troops = maxi(peak_troops, allies + enemies)
+		peak_army_units = maxi(peak_army_units, allies + enemies)
 		if (second + 1) % 30 == 0 or battle.outcome != BattleRules.Outcome.PLAYING:
 			print("  %6.1fs | living ally/enemy %d/%d | base HP ally/enemy %d/%d | allied front z %.1f" % [
 				battle.elapsed, allies, enemies, battle.units[BattleRules.ALLY_BASE].health,
 				battle.units[BattleRules.ENEMY_BASE].health, ally_front])
 		if battle.outcome != BattleRules.Outcome.PLAYING:
 			break
-	print("  %s | peak troops (1s samples) %d | hero shots %d" % [
-		BattleRules.Outcome.keys()[battle.outcome], peak_troops, battle.shots_released])
+	print("  %s | peak living army units (1s samples) %d | hero shots %d" % [
+		BattleRules.Outcome.keys()[battle.outcome], peak_army_units, battle.shots_released])
 
 func help_army(battle: BattleRules) -> void:
 	var front: BattleRules.Unit = null
