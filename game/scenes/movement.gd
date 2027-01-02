@@ -56,10 +56,10 @@ func _ready() -> void:
 	$Hero/Visor.hide()
 	_add_grid()
 	_add_encounter()
-	ability_preview = _add_ability_disc(BURST_VALID)
+	ability_preview = _add_ground_disc(BURST_VALID)
 	preview_material = ability_preview.material_override as StandardMaterial3D
-	burst_impact = _add_ability_disc(BURST_IMPACT)
-	danger_area = _add_ability_disc(Color(1.0, 0.17, 0.1, 0.36))
+	burst_impact = _add_ground_disc(BURST_IMPACT)
+	danger_area = _add_ground_disc(Color(1.0, 0.17, 0.1, 0.36))
 	danger_outline = MeshInstance3D.new()
 	var outline := TorusMesh.new()
 	outline.inner_radius = 0.95
@@ -291,7 +291,7 @@ func _present() -> void:
 		danger_area.position = Vector3(warning.center.x, 0.03, warning.center.y)
 		danger_area.scale = Vector3(warning.radius, 1.0, warning.radius)
 
-func _add_ability_disc(color: Color) -> MeshInstance3D:
+func _add_ground_disc(color: Color) -> MeshInstance3D:
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

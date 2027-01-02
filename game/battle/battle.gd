@@ -287,10 +287,7 @@ func clear_inspection() -> void:
 func advance(seconds: float) -> void:
 	if seconds <= 0.0 or outcome != Outcome.PLAYING:
 		return
-	_update_battle_state()
-	_update_combat()
-	_update_ranged_threat()
-	_update_battle_state()
+	_update_actions()
 	var remaining: float = seconds
 	while remaining > 0.0000001 and outcome == Outcome.PLAYING:
 		var step: float = minf(remaining, TICK)
@@ -300,11 +297,14 @@ func advance(seconds: float) -> void:
 			_spawn_wave()
 			next_wave_at += tuning.wave_interval
 		_advance_troops(step)
-		_update_battle_state()
-		_update_combat()
-		_update_ranged_threat()
-		_update_battle_state()
+		_update_actions()
 		remaining -= step
+
+func _update_actions() -> void:
+	_update_battle_state()
+	_update_combat()
+	_update_ranged_threat()
+	_update_battle_state()
 
 func is_moving() -> bool:
 	if not _hero_can_act():

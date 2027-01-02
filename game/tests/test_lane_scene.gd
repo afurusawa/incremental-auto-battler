@@ -414,9 +414,8 @@ func test_ranged_dodge_inputs() -> void:
 		check(battle.hero_position.distance_to(warning.center) > warning.radius and scene.danger_area.visible,
 			"the hero clears the marked circle before impact")
 		await capture("14-dodge-" + mode_name)
-		while battle.elapsed < warning.impact_at + 0.02:
-			await physics_frame
-		check(battle.hero_unit.health == 150 and not scene.danger_area.visible,
+		await create_timer(0.75).timeout
+		check(battle.elapsed >= warning.impact_at and battle.hero_unit.health == 150 and not scene.danger_area.visible,
 			"the dodge preserves full health and the warning disappears")
 		if right_click:
 			click(footprint, true)

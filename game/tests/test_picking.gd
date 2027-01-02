@@ -91,11 +91,12 @@ func _run() -> void:
 	await press(KEY_R)
 	scene.battle.units[0].position = Vector2(-0.5, -0.55)
 	scene.battle.units[1].position = Vector2.ZERO
+	scene.battle.units[1].kind = BattleRules.Kind.RANGED
 	await physics_frame
 	await process_frame
 	await click_at(Vector3(0, 0.8, 0))
 	check(scene.battle.inspected_unit_id == 1,
-		"a direct body click beats a neighboring footprint even when that footprint is closer")
+		"a direct Bombardier body click beats a neighboring footprint even when that footprint is closer")
 	await capture("04-body-priority")
 	scene.battle.units[0].position = Vector2(0, 1)
 	scene.battle.units[1].position = Vector2(0.8, 1)
