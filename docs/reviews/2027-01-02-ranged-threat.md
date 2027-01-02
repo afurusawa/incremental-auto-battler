@@ -28,3 +28,11 @@ Base `e580b08`, reviewed head `6ef7ff92cc34b801c8739c201721054a290a66fe`. The fo
 - Spec reviewer `/root/flight_spec` completed the review with no behavior findings. The projectile shares the fixed warning target, impact timer, and cancellation lifecycle. Captures show motion during the dodge. Human readability remains unverified.
 - Standards reviewer `/root/flight_standards` completed the review with no documented violations. The fixture verifies visibility, movement, and removal at impact. A separate path assertion could catch flight-direction or retargeting regressions and was deferred. The fixed path was confirmed by source inspection.
 - `python scripts/test_game.py` passed. The rendered fixture passed 78 checks with engine-injected input. Logs are under `.scratch/game-tests/20270102T093107819881Z/` and `.scratch/verify-game/20270102T093110626798Z-scene-fixtures/`. Captures are under `.scratch/lane-scene/1798882271/`. Native desktop verification and human playtesting were not repeated for this follow-up.
+
+## Marksmen for both armies
+
+Base `eceb019`, reviewed head `8f199e3edcf634ace4e8c1edd6e1f6374e492a23`. The scope covers battle rules, lane tuning, unit and projectile presentation, and the shared-rule and scene fixtures. Each side adds one Marksman per wave, with 60 health, 5 m range, 8 damage, and 1.6 seconds between shots.
+
+- Spec reviewer `/root/marksmen_spec` completed both passes with no defects. The scenario verifies repeated firing, but does not isolate the moment immediately before a second shot or a target choice with both a unit and a base in range.
+- Standards reviewer `/root/marksmen_standards` completed the final pass with no documented violations or blocking findings. A common launch helper and a capture that holds the flight frame were deferred as optional refinements. Both launchers share impact resolution and the live capture passed.
+- The final full suite passed under `.scratch/game-tests/20270102T093432985206Z/`. The rendered fixture passed 81 checks using engine-injected input, with evidence under `.scratch/verify-game/20270102T093415280344Z-scene-fixtures/`. Frame 15 in `.scratch/lane-scene/1798882456/` shows both teams firing simultaneously. Human playtesting and native desktop verification were outside this follow-up.
