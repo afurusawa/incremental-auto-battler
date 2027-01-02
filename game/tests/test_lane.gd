@@ -278,6 +278,10 @@ func test_rally_protection() -> bool:
 		"respawn preserves both cooldowns")
 	battle.advance(4.0)
 	check(battle.select_rally() and battle.confirm_rally(Vector2.ZERO), "rally is available when its cooldown ends")
+	enemy.damage = 1
+	var protected_health: int = ally.health
+	battle.advance(1.1)
+	check(ally.health == protected_health, "positive reduction lowers even a one-damage hit")
 	battle.select_burst()
 	battle.restart(BattleRules.Mode.RIGHT_CLICK)
 	check(battle.units.size() == 3 and battle.rally_cooldown_remaining() == 0.0

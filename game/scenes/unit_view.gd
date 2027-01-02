@@ -83,7 +83,7 @@ func present(unit: BattleRules.Unit, targeted: bool, inspected: bool, elapsed: f
 		hit_until = 0.0
 	previous_health = unit.health
 	var alive: bool = unit.health > 0
-	protection_label.visible = alive and elapsed < unit.protected_until
+	protection_label.visible = alive and unit.is_protected_at(elapsed)
 	body.scale.y = 1.0 if alive else 0.15
 	body.position.y = _body_height / 2.0 if alive else 0.12
 	var team_color: Color = Color(0.32, 0.57, 1) if unit.team == BattleRules.Team.ALLY else Color(0.95, 0.27, 0.2)

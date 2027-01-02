@@ -322,6 +322,14 @@ func test_rally_inputs() -> void:
 		check(scene.ability_preview.visible and "Left-click to cast" in scene.rally_status.text,
 			"E previews valid placement over the allied footprint")
 		var mode_name: String = "right-click" if click_mode else "wasd"
+		var steering := InputEventKey.new()
+		steering.physical_keycode = KEY_D
+		steering.pressed = true
+		if not click_mode:
+			Input.parse_input_event(steering)
+		var aim_start: Vector2 = scene.battle.hero_position
+		await create_timer(0.10).timeout
+		check(scene.battle.hero_position.distance_to(aim_start) > 0.15, "hero keeps moving while aiming Rally")
 		await capture("11-rally-preview-" + mode_name)
 		body = Vector3(ally.position.x, 0.8, ally.position.y)
 		click(body if click_mode else footprint)
@@ -330,6 +338,13 @@ func test_rally_inputs() -> void:
 			and scene.battle.attack_target_id == BattleRules.ENEMY_BASE,
 			"%s Rally confirms over the ally and marks protection while preserving orders" % mode_name)
 		await capture("12-rally-protected-" + mode_name)
+		var cast_start: Vector2 = scene.battle.hero_position
+		await create_timer(0.10).timeout
+		check(scene.battle.hero_position.distance_to(cast_start) > 0.15, "hero keeps moving after confirming Rally")
+		if not click_mode:
+			steering = steering.duplicate()
+			steering.pressed = false
+			Input.parse_input_event(steering)
 		press(KEY_Q)
 		press(KEY_R)
 		check(not scene.ability_preview.visible and scene.battle.units.size() == 3

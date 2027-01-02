@@ -60,6 +60,9 @@ class Unit extends RefCounted:
 		health = starting_health
 		max_health = starting_health
 
+	func is_protected_at(time: float) -> bool:
+		return time < protected_until
+
 class Shot extends RefCounted:
 	var target: int
 	var origin: Vector2
@@ -441,8 +444,8 @@ func _advance_troops(seconds: float) -> void:
 			point = point.move_toward(target.position, minf(troop.speed * seconds, distance - troop.attack_range))
 		elif elapsed + 0.0000001 >= troop.next_attack_at:
 			var hit: int = troop.damage
-			if elapsed < target.protected_until:
-				hit = roundi(hit * (1.0 - tuning.rally_reduction))
+			if target.is_protected_at(elapsed):
+				hit = floori(hit * (1.0 - tuning.rally_reduction))
 			damage[target_id] = damage.get(target_id, 0) + hit
 			troop.next_attack_at = elapsed + troop.attack_interval
 			troop.attack_until = elapsed + 0.2
