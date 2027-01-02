@@ -445,7 +445,7 @@ func _advance_troops(seconds: float) -> void:
 		elif elapsed + 0.0000001 >= troop.next_attack_at:
 			var hit: int = troop.damage
 			if target.is_protected_at(elapsed):
-				hit = floori(hit * (1.0 - tuning.rally_reduction))
+				hit = floori(hit * (100 - tuning.rally_reduction_percent) / 100.0)
 			damage[target_id] = damage.get(target_id, 0) + hit
 			troop.next_attack_at = elapsed + troop.attack_interval
 			troop.attack_until = elapsed + 0.2

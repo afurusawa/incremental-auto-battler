@@ -282,6 +282,10 @@ func test_rally_protection() -> bool:
 	var protected_health: int = ally.health
 	battle.advance(1.1)
 	check(ally.health == protected_health, "positive reduction lowers even a one-damage hit")
+	enemy.damage = 10
+	battle.tuning.rally_reduction_percent = 80
+	battle.advance(1.0)
+	check(ally.health == protected_health - 2, "an 80 percent reduction leaves exactly two damage from a ten-damage hit")
 	battle.select_burst()
 	battle.restart(BattleRules.Mode.RIGHT_CLICK)
 	check(battle.units.size() == 3 and battle.rally_cooldown_remaining() == 0.0
