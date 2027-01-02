@@ -8,6 +8,7 @@ Entries reconstructed from commits or verification artifacts are labeled as reco
 
 | Date | Entry | Focus |
 | --- | --- | --- |
+| 2027-01-02 | [Can the hero read and dodge a ranged attack?](entries/2027-01-02-ranged-threat.md) | Enemy attack warnings, dodging, and later-wave replacement |
 | 2027-01-01 | [Can the hero protect a group of allied troops?](entries/2027-01-01-rally.md) | Temporary troop protection and shared ability controls |
 | 2027-01-01 | [Can the hero aim a burst while moving?](entries/2027-01-01-burst.md) | Ground targeting, damage, cooldown feedback, and command precedence |
 | 2026-12-30 | [How will a completed review be visible?](entries/2026-12-30-review-process.md) | Independent spec/standards reviews, verified findings, and revision-specific completion evidence |
