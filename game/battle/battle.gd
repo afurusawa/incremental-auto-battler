@@ -76,11 +76,15 @@ class Shot extends RefCounted:
 		impact_at = impact
 
 class RangedWarning extends RefCounted:
+	var origin: Vector2
+	var launched_at: float
 	var center: Vector2
 	var radius: float
 	var impact_at: float
 
-	func _init(point: Vector2, area_radius: float, impact: float) -> void:
+	func _init(start: Vector2, point: Vector2, area_radius: float, launch: float, impact: float) -> void:
+		origin = start
+		launched_at = launch
 		center = point
 		radius = area_radius
 		impact_at = impact
@@ -470,8 +474,8 @@ func _update_ranged_threat() -> void:
 		return
 	if _hero_can_act() and elapsed + 0.0000001 >= attacker.next_attack_at \
 		and hero_position.distance_to(attacker.position) <= attacker.attack_range:
-		ranged_warning = RangedWarning.new(hero_position, tuning.ranged_radius,
-			elapsed + tuning.ranged_warning_delay)
+		ranged_warning = RangedWarning.new(attacker.position, hero_position, tuning.ranged_radius,
+			elapsed, elapsed + tuning.ranged_warning_delay)
 		attacker.next_attack_at = elapsed + attacker.attack_interval
 
 func _advance_troops(seconds: float) -> void:

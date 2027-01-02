@@ -23,6 +23,7 @@ var observed_releases: int = 0
 var muzzle: MeshInstance3D
 var projectile: MeshInstance3D
 var ability_preview: MeshInstance3D
+var ranged_projectile: MeshInstance3D
 var danger_area: MeshInstance3D
 var danger_outline: MeshInstance3D
 var burst_impact: MeshInstance3D
@@ -285,11 +286,21 @@ func _present() -> void:
 	_update_battle_status()
 	_update_controls()
 	_present_abilities()
+	_present_ranged_attack()
+
+func _present_ranged_attack() -> void:
 	var warning: BattleRules.RangedWarning = battle.ranged_warning
 	danger_area.visible = running and warning != null
-	if danger_area.visible:
-		danger_area.position = Vector3(warning.center.x, 0.03, warning.center.y)
-		danger_area.scale = Vector3(warning.radius, 1.0, warning.radius)
+	ranged_projectile.visible = danger_area.visible
+	if not danger_area.visible:
+		return
+	danger_area.position = Vector3(warning.center.x, 0.03, warning.center.y)
+	danger_area.scale = Vector3(warning.radius, 1.0, warning.radius)
+	var progress: float = inverse_lerp(warning.launched_at, warning.impact_at, battle.elapsed)
+	var launch := Vector3(warning.origin.x, 1.4, warning.origin.y)
+	var landing := Vector3(warning.center.x, 0.05, warning.center.y)
+	ranged_projectile.position = launch.lerp(landing, progress)
+	ranged_projectile.position.y += sin(progress * PI) * 1.8
 
 func _add_ground_disc(color: Color) -> MeshInstance3D:
 	var material := StandardMaterial3D.new()
@@ -415,21 +426,22 @@ func _update_combat_message() -> void:
 
 func _add_encounter() -> void:
 	_sync_unit_views()
+	muzzle = _add_projectile_sphere(0.32, Color(1, 0.77, 0.12))
+	projectile = _add_projectile_sphere(0.16, Color(1, 0.77, 0.12))
+	ranged_projectile = _add_projectile_sphere(0.32, Color(1.0, 0.38, 0.12))
+
+func _add_projectile_sphere(radius: float, color: Color) -> MeshInstance3D:
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = Color(1, 0.77, 0.12)
-	for radius: float in [0.32, 0.16]:
-		var sphere := SphereMesh.new()
-		sphere.radius = radius
-		sphere.height = radius * 2
-		var view := MeshInstance3D.new()
-		view.mesh = sphere
-		view.material_override = material
-		add_child(view)
-		if muzzle == null:
-			muzzle = view
-		else:
-			projectile = view
+	material.albedo_color = color
+	var sphere := SphereMesh.new()
+	sphere.radius = radius
+	sphere.height = radius * 2.0
+	var view := MeshInstance3D.new()
+	view.mesh = sphere
+	view.material_override = material
+	add_child(view)
+	return view
 
 func _sync_unit_views() -> void:
 	while unit_views.size() > battle.units.size():

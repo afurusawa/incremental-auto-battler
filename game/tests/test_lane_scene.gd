@@ -390,6 +390,8 @@ func test_ranged_dodge_inputs() -> void:
 			and is_equal_approx(scene.danger_area.scale.x, warning.radius),
 			"both wind-up settings show the same warning duration and damage radius")
 		var mode_name: String = "right-click" if right_click else "wasd"
+		check(scene.ranged_projectile.visible, "the Bombardier launches a visible projectile during the warning")
+		var launch_position: Vector3 = scene.ranged_projectile.position
 		await capture("13-warning-" + mode_name)
 		var steering := InputEventKey.new()
 		steering.physical_keycode = KEY_D
@@ -413,10 +415,13 @@ func test_ranged_dodge_inputs() -> void:
 				"the ground escape releases no new shot")
 		check(battle.hero_position.distance_to(warning.center) > warning.radius and scene.danger_area.visible,
 			"the hero clears the marked circle before impact")
+		check(scene.ranged_projectile.visible and scene.ranged_projectile.position.distance_to(launch_position) > 1.0,
+			"the projectile travels toward the fixed danger area as the hero dodges")
 		await capture("14-dodge-" + mode_name)
 		await create_timer(0.75).timeout
-		check(battle.elapsed >= warning.impact_at and battle.hero_unit.health == 150 and not scene.danger_area.visible,
-			"the dodge preserves full health and the warning disappears")
+		check(battle.elapsed >= warning.impact_at and battle.hero_unit.health == 150 and not scene.danger_area.visible
+			and not scene.ranged_projectile.visible,
+			"the dodge preserves full health and both warning and projectile clear at impact")
 		if right_click:
 			click(footprint, true)
 			check(battle.order == BattleRules.Order.DIRECT_TARGET and battle.attack_target_id == attacker_id,
