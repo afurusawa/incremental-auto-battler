@@ -94,7 +94,7 @@ func present(unit: BattleRules.Unit, targeted: bool, inspected: bool, elapsed: f
 	elif unit.kind == BattleRules.Kind.MARKSMAN:
 		team_color = team_color.lightened(0.28)
 	material.albedo_color = Color.WHITE if elapsed < hit_until else team_color
-	if elapsed < unit.attack_until:
+	if elapsed < unit.attack_until and unit.kind != BattleRules.Kind.MARKSMAN:
 		material.albedo_color = Color(1, 0.77, 0.12)
 	if not alive:
 		material.albedo_color = Color(0.23, 0.18, 0.18)
