@@ -10,6 +10,8 @@ For multiline issue bodies or comments through `gh`, write the intended Markdown
 
 When a skill says to publish a spec or ticket, create a GitHub issue after that skill's applicable review step. Use the labels in `triage-labels.md`. A completed implementation slice should link its originating issue and report the observed verification.
 
+After authorized delivery reaches `main`, close its implementation ticket as completed and read it back to confirm the saved state. Include the [review record](review.md) and verification summary in the completion report. Keep a ticket open when its acceptance criteria still require human judgement or other unfinished work.
+
 **PRs as a request surface: no.** Pull requests remain implementation/review artifacts rather than an additional incoming triage queue.
 
 ## Wayfinding operations

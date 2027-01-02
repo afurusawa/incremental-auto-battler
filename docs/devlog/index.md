@@ -8,6 +8,8 @@ Entries reconstructed from commits or verification artifacts are labeled as reco
 
 | Date | Entry | Focus |
 | --- | --- | --- |
+| 2027-01-01 | [Can the hero aim a burst while moving?](entries/2027-01-01-burst.md) | Ground targeting, damage, cooldown feedback, and command precedence |
+| 2026-12-30 | [How will a completed review be visible?](entries/2026-12-30-review-process.md) | Independent spec/standards reviews, verified findings, and revision-specific completion evidence |
 | 2026-12-29 | [Can the hero take part in a complete army battle?](entries/2026-12-29-lane-battle.md) | Troop waves, automatic melee, bases, results, hero respawn, and inherited controls |
 | 2026-12-29 | [Will later checkpoints preserve the revised controls?](entries/2026-12-29-spec-ticket-sync.md) | Carrying selection, attack timing, and command rules into remaining tickets |
 | 2026-12-29 | [Can the units be easier to click?](entries/2026-12-29-unit-picking.md) | Larger selection footprints and predictable overlap priority |

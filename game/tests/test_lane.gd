@@ -11,6 +11,7 @@ func _initialize() -> void:
 		&"test_hero_orders_damage_base_and_finish_battle", &"test_army_defeat_and_complete_restart",
 		&"test_hero_commands_against_troops_and_open_movement",
 		&"test_committed_projectile_lands_during_hero_respawn",
+		&"test_burst_confirmation",
 	]:
 		if call(test) != true:
 			failed += 1
@@ -24,6 +25,39 @@ func check(condition: bool, message: String) -> void:
 	else:
 		failed += 1
 		push_error("FAIL " + message)
+
+func test_burst_confirmation() -> bool:
+	var battle := BattleRules.new()
+	battle.tuning.first_wave_at = 10000.0
+	battle.restart(BattleRules.Mode.RIGHT_CLICK)
+	battle.move_to(Vector2(10, 4))
+	battle.units.append(BattleRules.Unit.new("Edge", BattleRules.Team.ENEMY, Vector2(2.5, 0)))
+	battle.units.append(BattleRules.Unit.new("Outside", BattleRules.Team.ENEMY, Vector2(2.51, 0)))
+	battle.units.append(BattleRules.Unit.new("Ally", BattleRules.Team.ALLY, Vector2.ZERO))
+	check(battle.select_burst() and battle.burst_cooldown_remaining() == 0.0,
+		"selecting burst spends nothing")
+	check(not battle.confirm_burst(Vector2(12, 0)) and battle.burst_aiming
+		and battle.destination == Vector2(10, 4) and battle.burst_cooldown_remaining() == 0.0,
+		"invalid confirmation preserves aim, cooldown and destination")
+	battle.cancel_ability()
+	check(not battle.confirm_burst(Vector2.ZERO) and battle.units[3].health == 100,
+		"cancelled burst cannot deal damage")
+	battle.select_burst()
+	check(battle.confirm_burst(Vector2.ZERO) and battle.units[3].health == 55
+		and battle.units[4].health == 100 and battle.units[5].health == 100,
+		"confirmed burst instantly damages only enemies inside or on the circle")
+	check(not battle.burst_aiming and not battle.select_burst() and battle.is_moving(),
+		"cooldown blocks selection and casting preserves movement")
+	battle.hero_unit.health = 0
+	battle.advance(1.0)
+	check(is_equal_approx(battle.burst_cooldown_remaining(), 5.0),
+		"cooldown ticks through hero defeat")
+	battle.advance(5.0)
+	check(battle.select_burst(), "burst can be selected once cooldown ends")
+	battle.restart(BattleRules.Mode.WASD)
+	check(not battle.burst_aiming and battle.burst_cooldown_remaining() == 0.0,
+		"restart clears pending aim and restores readiness")
+	return true
 
 func test_scheduled_waves() -> bool:
 	var battle := BattleRules.new()

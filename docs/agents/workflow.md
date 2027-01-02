@@ -12,6 +12,8 @@ Honor the user decisions required by each skill. Continue routine work within an
 
 When game code begins, keep simulation rules separate from presentation and networking so automated scenarios can exercise the same rules.
 
+Before handing back implementation or shipping it, complete [independent review](review.md). Use two fresh reviewers for spec and standards, verify their findings, and record the exact reviewed revision and outcomes. Review substantive fixes before declaring completion. Review does not authorize a push or merge that the user has not requested.
+
 ## Progress journal
 
 Before handing back completed project setup, a consequential design decision, or a gameplay checkpoint, update the [development journal](../devlog/index.md) and add or revise its dated entry. Reconstruct missed notes from the approved issue, current diff, commit history, and verification records.
@@ -19,6 +21,14 @@ Before handing back completed project setup, a consequential design decision, or
 Write for the user's future self and for readers who are new to game development. Open with the question and why it matters to this game. Explain game and engineering terms when they first appear. Tell the decision in order: what the user asked, what evidence or tradeoff affected the choice, what they chose, and what remains open. Use the user's prompts to infer their reasoning, label each inference, and keep it separate from what they said directly. Explain what an agent could test and what only the user can judge. End with a few specific prompts to help the user fill missing details.
 
 For a rendered game feature, inspect the real screenshots from the relevant `.scratch/` run, then copy one to three representative frames into `docs/devlog/images/` with descriptive captions. Keep the original run evidence under `.scratch/`. Record when rendered evidence or human playtesting is unavailable. Setup-only work can use text evidence.
+
+Once the dated entry and its selected screenshots are ready, hand off the checkpoint to the portfolio. Use a local portfolio checkout that contains the importer and run this from its root:
+
+```sh
+node scripts/import-game-journal.mjs "<absolute path to docs/devlog/entries/YYYY-MM-DD-checkpoint.md>" "<focus from the journal index>"
+```
+
+Keep the journal filename stable and use standalone Markdown image links to the selected files in `../images/`. Confirm the importer reports `Created draft` or `Already exists`. Report the portfolio draft path, or report the failed handoff if the checkout or command is unavailable. Leave publication and pushing to Andrew.
 
 ## Verification
 

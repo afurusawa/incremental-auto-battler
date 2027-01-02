@@ -16,6 +16,7 @@ const HERO: int = 2
 const START: Vector2 = Vector2(0, 4)
 const SPEED: float = 5.0
 const LIMIT: Vector2 = Vector2(13, 9)
+const GROUND_LIMIT: Vector2 = Vector2(14, 10)
 const ATTACK_RANGE: float = 7.5
 const ATTACK_INTERVAL: float = 1.2
 const DEFAULT_WINDUP: float = 0.15
@@ -97,6 +98,8 @@ var next_wave_at: float = 2.0
 var waves_spawned: int = 0
 var outcome: Outcome = Outcome.PLAYING
 var respawn_at: float = -1.0
+var burst_aiming: bool = false
+var burst_ready_at: float = 0.0
 
 func _init() -> void:
 	restart(Mode.WASD)
@@ -128,6 +131,43 @@ func restart(chosen_mode: Mode) -> void:
 	elapsed = 0.0
 	next_attack_at = 0.0
 	release_at = -1.0
+	cancel_ability()
+	burst_ready_at = 0.0
+
+func burst_cooldown_remaining() -> float:
+	return maxf(0.0, burst_ready_at - elapsed)
+
+func select_burst() -> bool:
+	if not _hero_can_act() or burst_cooldown_remaining() > 0.0000001:
+		return false
+	burst_aiming = true
+	return true
+
+func cancel_ability() -> void:
+	burst_aiming = false
+
+func can_place_burst(point: Vector2) -> bool:
+	return burst_aiming and _hero_can_act() \
+		and point.abs().x <= GROUND_LIMIT.x and point.abs().y <= GROUND_LIMIT.y \
+		and hero_position.distance_squared_to(point) <= tuning.burst_range * tuning.burst_range
+
+func confirm_burst(point: Vector2) -> bool:
+	if not can_place_burst(point):
+		return false
+	cancel_ability()
+	burst_ready_at = elapsed + tuning.burst_cooldown
+	var radius_squared: float = tuning.burst_radius * tuning.burst_radius
+	for unit: Unit in units:
+		if unit.team == Team.ENEMY and unit.health > 0 and unit.position.distance_squared_to(point) <= radius_squared:
+			unit.health = maxi(0, unit.health - tuning.burst_damage)
+	_update_battle_state()
+	if attack_target_id >= 0 and not _is_living_enemy(attack_target_id):
+		if order == Order.ATTACK_MOVE:
+			attack_target_id = -1
+			release_at = -1.0
+		else:
+			_clear_attack_order()
+	return true
 
 func steer(direction: Vector2) -> void:
 	if _hero_can_act() and mode == Mode.WASD:
@@ -419,5 +459,6 @@ func _update_battle_state() -> void:
 
 func _clear_hero_actions() -> void:
 	_clear_attack_order()
+	cancel_ability()
 	_steering = Vector2.ZERO
 	inspected_unit_id = -1

@@ -35,4 +35,6 @@ Run `python3 .agents/skills/verify-game/scripts/verify_game.py --scene-fixtures`
 
 `python3 scripts/test_game.py` exercises shared rules, crowded picking, scene/HUD integration, layout, and fresh launch. Quiet checkpoint-two fixtures preserve inherited commands; lane scenarios cover spawned troops and bases. The controlled scene runner also executes headlessly there. Exact cadence, visibility invalidation, wave timing, and pending-action clearing are rule assertions, not pixel measurements.
 
+The fixture runner also plays Burst in both modes. Inspect frames 07 through 10 for the red out-of-range circle, valid blue circle, gold impact, and cooldown. The check log covers Q, Escape, contextual right-click, both Q/A sequences, ground placement over unit bodies and footprints, movement during casts, restart, and Wind-up input. The shared rules check exact damage and cooldown. Run `python3 scripts/test_game.py --prove-failure` to exercise the deliberate failing assertion and expect exit code 1.
+
 Human judgement must establish control comfort, readable crowding, hero influence, and suitable balance. Performance is not measured by these journeys.
