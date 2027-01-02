@@ -4,7 +4,7 @@ extends RefCounted
 
 enum Mode { WASD, RIGHT_CLICK }
 enum Team { ALLY, ENEMY }
-enum Kind { UNIT, BASE, HERO, MELEE }
+enum Kind { UNIT, BASE, HERO, MELEE, RANGED }
 enum Order { NONE, MOVE, WASD_TARGET, DIRECT_TARGET, ATTACK_MOVE }
 enum ClickCommand { NONE, ATTACK_MOVE, BURST, RALLY }
 enum Outcome { PLAYING, VICTORY, DEFEAT }
@@ -75,6 +75,19 @@ class Shot extends RefCounted:
 		destination = end
 		impact_at = impact
 
+class RangedWarning extends RefCounted:
+	var center: Vector2
+	var radius: float
+	var impact_at: float
+
+	func _init(point: Vector2, area_radius: float, impact: float) -> void:
+		center = point
+		radius = area_radius
+		impact_at = impact
+
+var ranged_warning: RangedWarning
+var ranged_attacker_id: int = -1
+
 var tuning: LaneTuning = LaneTuning.new()
 var hero_unit: Unit
 var hero_position: Vector2:
@@ -133,6 +146,8 @@ func restart(chosen_mode: Mode) -> void:
 	]
 	next_wave_at = tuning.first_wave_at
 	waves_spawned = 0
+	ranged_attacker_id = -1
+	ranged_warning = null
 	outcome = Outcome.PLAYING
 	respawn_at = -1.0
 	attack_target_id = -1
@@ -216,6 +231,8 @@ func confirm_burst(point: Vector2) -> bool:
 			release_at = -1.0
 		else:
 			_clear_attack_order()
+	if not _is_living_enemy(ranged_attacker_id):
+		ranged_warning = null
 	return true
 
 func steer(direction: Vector2) -> void:
@@ -272,6 +289,8 @@ func advance(seconds: float) -> void:
 		return
 	_update_battle_state()
 	_update_combat()
+	_update_ranged_threat()
+	_update_battle_state()
 	var remaining: float = seconds
 	while remaining > 0.0000001 and outcome == Outcome.PLAYING:
 		var step: float = minf(remaining, TICK)
@@ -283,6 +302,7 @@ func advance(seconds: float) -> void:
 		_advance_troops(step)
 		_update_battle_state()
 		_update_combat()
+		_update_ranged_threat()
 		_update_battle_state()
 		remaining -= step
 
@@ -425,6 +445,34 @@ func _spawn_wave() -> void:
 			unit.attack_interval = tuning.troop_interval
 			unit.speed = tuning.troop_speed
 			units.append(unit)
+	if not _is_living_enemy(ranged_attacker_id):
+		ranged_warning = null
+		var attacker := Unit.new("Bombardier", Team.ENEMY, Vector2(4, -3),
+			tuning.ranged_health, "Ranged", Kind.RANGED)
+		attacker.damage = tuning.ranged_damage
+		attacker.attack_range = tuning.ranged_range
+		attacker.attack_interval = tuning.ranged_warning_delay + tuning.ranged_recovery
+		attacker.next_attack_at = elapsed + 0.75
+		ranged_attacker_id = units.size()
+		units.append(attacker)
+
+func _update_ranged_threat() -> void:
+	if outcome != Outcome.PLAYING or not _is_living_enemy(ranged_attacker_id):
+		ranged_warning = null
+		return
+	var attacker: Unit = units[ranged_attacker_id]
+	if ranged_warning != null:
+		if elapsed + 0.0000001 >= ranged_warning.impact_at:
+			var distance: float = hero_position.distance_squared_to(ranged_warning.center)
+			if _hero_can_act() and distance <= ranged_warning.radius * ranged_warning.radius:
+				hero_unit.health = maxi(0, hero_unit.health - attacker.damage)
+			ranged_warning = null
+		return
+	if _hero_can_act() and elapsed + 0.0000001 >= attacker.next_attack_at \
+		and hero_position.distance_to(attacker.position) <= attacker.attack_range:
+		ranged_warning = RangedWarning.new(hero_position, tuning.ranged_radius,
+			elapsed + tuning.ranged_warning_delay)
+		attacker.next_attack_at = elapsed + attacker.attack_interval
 
 func _advance_troops(seconds: float) -> void:
 	# Resolve damage together so an earlier array entry cannot win a simultaneous exchange.
@@ -498,6 +546,7 @@ func _update_battle_state() -> void:
 	if outcome != Outcome.PLAYING:
 		_clear_hero_actions()
 		shots.clear()
+		ranged_warning = null
 		return
 	if hero_unit.health <= 0 and respawn_at < 0.0:
 		respawn_at = elapsed + tuning.respawn_delay

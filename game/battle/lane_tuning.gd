@@ -23,3 +23,11 @@ extends Resource
 @export_range(0, 100, 5, "suffix:%") var rally_reduction_percent: int = 50
 @export_range(0.5, 30.0, 0.5) var rally_duration: float = 4.0
 @export_range(0.5, 30.0, 0.5) var rally_cooldown: float = 8.0
+
+@export_range(1, 500, 1) var ranged_health: int = 75
+@export_range(1, 100, 1) var ranged_damage: int = 30
+@export_range(1.0, 30.0, 0.5) var ranged_range: float = 10.0
+@export_range(0.5, 8.0, 0.1) var ranged_radius: float = 2.2
+@export_range(0.5, 5.0, 0.05) var ranged_warning_delay: float = 1.25
+## Time from one impact to the earliest next warning.
+@export_range(1.0, 30.0, 0.5) var ranged_recovery: float = 7.0

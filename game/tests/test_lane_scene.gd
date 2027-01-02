@@ -92,7 +92,7 @@ func _run() -> void:
 	# One real spawned enemy is placed at the hero for a reproducible defeat/respawn fixture.
 	await fresh()
 	await create_timer(2.15).timeout
-	check(scene.unit_views.size() == 9, "scene creates a pickable view for every spawned troop")
+	check(scene.unit_views.size() == 10, "scene creates a pickable view for every spawned troop")
 	scene.battle.hero_unit.health = 1
 	scene.battle.units[6].position = scene.battle.hero_position
 	scene.battle.units[3].position = Vector2(-10, -7)
@@ -131,6 +131,7 @@ func _run() -> void:
 	await capture("06-fresh-battle")
 	await test_burst_inputs()
 	await test_rally_inputs()
+	await test_ranged_dodge_inputs()
 	scene.free()
 	print("Lane scene: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)
@@ -351,3 +352,76 @@ func test_rally_inputs() -> void:
 			and scene.battle.rally_cooldown_remaining() == 0.0
 			and is_equal_approx(scene.battle.attack_windup, 0.3),
 			"restart clears Rally and pending Burst while retaining live wind-up tuning")
+
+
+func test_ranged_dodge_inputs() -> void:
+	for right_click: bool in [false, true]:
+		await fresh()
+		if right_click:
+			press(KEY_2)
+			press(KEY_R)
+			scene.windup.value = 0.4
+		var battle: BattleRules = scene.battle
+		battle.hero_position = Vector2(4, 2)
+		battle.advance(2.75)
+		var attacker_id: int = battle.ranged_attacker_id
+		var attacker: BattleRules.Unit = battle.units[attacker_id]
+		# Put another unit beside the Bombardier so the footprint click has a competing body nearby.
+		battle.units[6].position = attacker.position + Vector2(-1.1, 0)
+		await physics_frame
+		await process_frame
+		var footprint := Vector3(attacker.position.x + 0.75, 0, attacker.position.y)
+		click(footprint)
+		check(battle.inspected_unit_id == attacker_id and "Ranged" in scene.inspector.text,
+			"the Bombardier's hidden footprint is pickable beside another unit")
+		if right_click:
+			check(battle.attack_target_id == -1, "right-click mode left-click only inspects the Bombardier")
+			press(KEY_A)
+			click(footprint)
+			check(battle.order == BattleRules.Order.DIRECT_TARGET and battle.attack_target_id == attacker_id,
+				"A-clicking the Bombardier footprint gives a direct attack")
+		check(battle.attack_target_id == attacker_id, "the Bombardier is a valid explicit target")
+		var warning: BattleRules.RangedWarning = battle.ranged_warning
+		check(warning != null and scene.danger_area.visible and "INCOMING SHOT" in scene.battle_status.text,
+			"the active warning shows the world-space danger circle and HUD countdown")
+		if warning == null:
+			continue
+		check(is_equal_approx(warning.impact_at, 4.0)
+			and is_equal_approx(scene.danger_area.scale.x, warning.radius),
+			"both wind-up settings show the same warning duration and damage radius")
+		var mode_name: String = "right-click" if right_click else "wasd"
+		await capture("13-warning-" + mode_name)
+		var steering := InputEventKey.new()
+		steering.physical_keycode = KEY_D
+		steering.pressed = true
+		var released_before_escape: int = battle.shots_released
+		if right_click:
+			click(Vector3(9, 0, 2), true)
+			check(battle.order == BattleRules.Order.MOVE and battle.attack_target_id == -1,
+				"ground escape replaces the direct attack with a plain move")
+		else:
+			Input.parse_input_event(steering)
+		await create_timer(0.58).timeout
+		if not right_click:
+			steering = steering.duplicate()
+			steering.pressed = false
+			Input.parse_input_event(steering)
+			check(battle.shots_released > released_before_escape and battle.attack_target_id == attacker_id,
+				"WASD releases a basic attack while dodging and keeps its target")
+		else:
+			check(battle.shots_released == released_before_escape,
+				"the ground escape releases no new shot")
+		check(battle.hero_position.distance_to(warning.center) > warning.radius and scene.danger_area.visible,
+			"the hero clears the marked circle before impact")
+		await capture("14-dodge-" + mode_name)
+		while battle.elapsed < warning.impact_at + 0.02:
+			await physics_frame
+		check(battle.hero_unit.health == 150 and not scene.danger_area.visible,
+			"the dodge preserves full health and the warning disappears")
+		if right_click:
+			click(footprint, true)
+			check(battle.order == BattleRules.Order.DIRECT_TARGET and battle.attack_target_id == attacker_id,
+				"contextual right-click on the footprint resumes direct attack")
+			await create_timer(1.15).timeout
+			check(battle.shots_released > released_before_escape and attacker.health < attacker.max_health,
+				"the explicit attack resumes and lands with the changed wind-up")

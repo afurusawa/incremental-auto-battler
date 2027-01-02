@@ -89,6 +89,8 @@ func present(unit: BattleRules.Unit, targeted: bool, inspected: bool, elapsed: f
 	var team_color: Color = Color(0.32, 0.57, 1) if unit.team == BattleRules.Team.ALLY else Color(0.95, 0.27, 0.2)
 	if unit.kind == BattleRules.Kind.HERO:
 		team_color = Color(0.08, 0.9, 0.93)
+	elif unit.kind == BattleRules.Kind.RANGED:
+		team_color = Color(0.9, 0.36, 0.68)
 	material.albedo_color = Color.WHITE if elapsed < hit_until else team_color
 	if elapsed < unit.attack_until:
 		material.albedo_color = Color(1, 0.77, 0.12)

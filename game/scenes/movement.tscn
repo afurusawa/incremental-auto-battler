@@ -185,7 +185,7 @@ theme_override_constants/separation = 5
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.7, 0.28, 1)
 theme_override_font_sizes/font_size = 14
-text = "FIRST PLAYABLE  /  05  /  PROTECT ALLIED TROOPS"
+text = "FIRST PLAYABLE  /  06  /  DODGE THE RANGED THREAT"
 
 [node name="Title" type="Label" parent="HUD/Root/Header"]
 layout_mode = 2

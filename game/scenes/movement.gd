@@ -23,6 +23,8 @@ var observed_releases: int = 0
 var muzzle: MeshInstance3D
 var projectile: MeshInstance3D
 var ability_preview: MeshInstance3D
+var danger_area: MeshInstance3D
+var danger_outline: MeshInstance3D
 var burst_impact: MeshInstance3D
 var burst_impact_remaining: float = 0.0
 var preview_material: StandardMaterial3D
@@ -57,6 +59,18 @@ func _ready() -> void:
 	ability_preview = _add_ability_disc(BURST_VALID)
 	preview_material = ability_preview.material_override as StandardMaterial3D
 	burst_impact = _add_ability_disc(BURST_IMPACT)
+	danger_area = _add_ability_disc(Color(1.0, 0.17, 0.1, 0.36))
+	danger_outline = MeshInstance3D.new()
+	var outline := TorusMesh.new()
+	outline.inner_radius = 0.95
+	outline.outer_radius = 1.0
+	danger_outline.mesh = outline
+	var outline_material := StandardMaterial3D.new()
+	outline_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	outline_material.albedo_color = Color(1.0, 0.29, 0.12)
+	danger_outline.material_override = outline_material
+	danger_outline.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	danger_area.add_child(danger_outline)
 	wasd.pressed.connect(_choose.bind(BattleRules.Mode.WASD))
 	click_mode.pressed.connect(_choose.bind(BattleRules.Mode.RIGHT_CLICK))
 	start.pressed.connect(_restart)
@@ -271,6 +285,11 @@ func _present() -> void:
 	_update_battle_status()
 	_update_controls()
 	_present_abilities()
+	var warning: BattleRules.RangedWarning = battle.ranged_warning
+	danger_area.visible = running and warning != null
+	if danger_area.visible:
+		danger_area.position = Vector3(warning.center.x, 0.03, warning.center.y)
+		danger_area.scale = Vector3(warning.radius, 1.0, warning.radius)
 
 func _add_ability_disc(color: Color) -> MeshInstance3D:
 	var material := StandardMaterial3D.new()
@@ -342,6 +361,8 @@ func _update_battle_status() -> void:
 		headline = "DEFEAT / Home base destroyed / R to restart"
 	elif battle.hero_unit.health <= 0:
 		headline = "HERO DEFEATED / Respawn in %.1fs / Army continues" % maxf(0.0, battle.respawn_at - battle.elapsed)
+	elif battle.ranged_warning != null:
+		headline = "INCOMING SHOT / Leave the red circle / %.1fs" % maxf(0.1, battle.ranged_warning.impact_at - battle.elapsed)
 	var living: int = 0
 	for unit: BattleRules.Unit in battle.units:
 		if unit.kind == BattleRules.Kind.MELEE and unit.health > 0:

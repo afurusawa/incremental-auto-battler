@@ -11,7 +11,7 @@ func _initialize() -> void:
 		&"test_hero_orders_damage_base_and_finish_battle", &"test_army_defeat_and_complete_restart",
 		&"test_hero_commands_against_troops_and_open_movement",
 		&"test_committed_projectile_lands_during_hero_respawn",
-		&"test_burst_confirmation", &"test_rally_protection",
+		&"test_ranged_warning", &"test_ranged_replacement", &"test_ranged_death_cancels_warning", &"test_burst_confirmation", &"test_rally_protection",
 	]:
 		if call(test) != true:
 			failed += 1
@@ -65,11 +65,11 @@ func test_scheduled_waves() -> bool:
 	battle.advance(1.9)
 	check(battle.units.size() == 3, "no wave before the two-second opening delay")
 	battle.advance(0.2)
-	check(battle.units.size() == 9, "both bases spawn three troops at two seconds")
+	check(battle.units.size() == 10, "both bases spawn three troops at two seconds")
 	battle.advance(9.8)
-	check(battle.units.size() == 9, "no extra wave before twelve seconds")
+	check(battle.units.size() == 10, "no extra wave before twelve seconds")
 	battle.advance(0.2)
-	check(battle.units.size() == 15, "both bases repeat their waves every ten seconds")
+	check(battle.units.size() == 16, "both bases repeat their waves every ten seconds")
 	return true
 
 func test_committed_projectile_lands_during_hero_respawn() -> bool:
@@ -231,8 +231,9 @@ func test_autonomous_melee_and_base_damage() -> bool:
 		"troops keep separate readable positions")
 	check(battle.shots_released == 0 and battle.attack_target_id == -1,
 		"automatic troop fighting never gives the idle hero an attack target")
-	for index: int in range(6, 9):
-		battle.units[index].health = 0
+	for unit: BattleRules.Unit in battle.units:
+		if unit.team == BattleRules.Team.ENEMY and unit.kind != BattleRules.Kind.BASE:
+			unit.health = 0
 	battle.advance(12.0)
 	check(battle.units[BattleRules.ENEMY_BASE].health < 900,
 		"surviving troops continue to the opposing base and damage it")
@@ -291,4 +292,84 @@ func test_rally_protection() -> bool:
 	check(battle.units.size() == 3 and battle.rally_cooldown_remaining() == 0.0
 		and battle.burst_cooldown_remaining() == 0.0 and battle.click_command == BattleRules.ClickCommand.NONE,
 		"restart replaces protected troops and clears previews and cooldowns")
+	return true
+
+
+func test_ranged_warning() -> bool:
+	for dodge: bool in [false, true]:
+		var battle := BattleRules.new()
+		battle.advance(2.75)
+		var warning: BattleRules.RangedWarning = battle.ranged_warning
+		check(warning != null, "the opening wave warns at the hero's position")
+		if warning == null:
+			continue
+		check(warning.center == BattleRules.START and is_equal_approx(warning.impact_at, 4.0),
+			"the fixed warning lasts 1.25 seconds independently of hero wind-up")
+		battle.attack_windup = 0.4
+		if dodge:
+			battle.steer(Vector2.RIGHT)
+		battle.advance(1.24)
+		check(battle.hero_unit.health == 150 and battle.ranged_warning == warning,
+			"damage waits until the advertised impact")
+		battle.advance(0.01)
+		check(battle.hero_unit.health == (150 if dodge else 120) and battle.ranged_warning == null,
+			"the hero's position at impact determines whether the warning deals damage")
+	return true
+
+
+func living_ranged_count(battle: BattleRules) -> int:
+	var count: int = 0
+	for unit: BattleRules.Unit in battle.units:
+		if unit.kind == BattleRules.Kind.RANGED and unit.health > 0:
+			count += 1
+	return count
+
+func test_ranged_replacement() -> bool:
+	var battle := BattleRules.new()
+	battle.advance(2.75)
+	var first_id: int = battle.ranged_attacker_id
+	var first: BattleRules.Unit = battle.units[first_id]
+	check(living_ranged_count(battle) == 1, "one ranged attacker joins the opening wave")
+	battle.advance(1.25)
+	check(battle.ranged_warning == null, "the first warning ends at impact")
+	battle.advance(7.0)
+	check(battle.ranged_warning != null, "seven quiet seconds separate an impact from the next warning")
+	battle.advance(1.0)
+	check(living_ranged_count(battle) == 1 and battle.ranged_attacker_id == first_id,
+		"a wave keeps the same living ranged attacker")
+	battle.hero_position = Vector2(5, 1)
+	battle.click_unit(first_id)
+	battle.advance(3.0)
+	check(first.health == 0 and battle.attack_target_id == -1 and living_ranged_count(battle) == 0,
+		"three basic shots kill the ranged attacker and clear the WASD target")
+	battle.hero_position = Vector2(8, 4)
+	battle.advance(7.8)
+	check(living_ranged_count(battle) == 1 and battle.ranged_attacker_id != first_id and first.health == 0,
+		"the next wave spawns a new attacker without reviving its old target ID")
+	check(battle.ranged_warning != null, "the replacement can warn")
+	battle.restart(BattleRules.Mode.RIGHT_CLICK)
+	check(battle.ranged_warning == null and living_ranged_count(battle) == 0
+		and battle.waves_spawned == 0 and battle.hero_unit.health == 150,
+		"restart removes the pending impact and restores the opening state")
+	battle.advance(2.75)
+	check(living_ranged_count(battle) == 1 and battle.ranged_warning != null
+		and battle.ranged_warning.center == BattleRules.START
+		and is_equal_approx(battle.ranged_warning.impact_at, 4.0),
+		"restart reproduces the initial threat timing in the other mode")
+	return true
+
+
+func test_ranged_death_cancels_warning() -> bool:
+	var battle := BattleRules.new()
+	battle.hero_position = Vector2(4, 2)
+	battle.advance(2.75)
+	var attacker_id: int = battle.ranged_attacker_id
+	battle.units[attacker_id].health = 25
+	battle.click_unit(attacker_id)
+	battle.advance(0.4)
+	check(battle.units[attacker_id].health == 0 and battle.ranged_warning == null,
+		"killing the ranged attacker with a basic shot clears its pending warning")
+	battle.advance(0.86)
+	check(battle.hero_unit.health == 150 and living_ranged_count(battle) == 0,
+		"the cancelled attack deals no damage and the attacker stays dead until a later wave")
 	return true
